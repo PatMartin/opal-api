@@ -74,12 +74,11 @@ def param_names(op):
     return {p.get("name") for p in (op.get("parameters") or []) if isinstance(p, dict)}
 
 
-def cli_of(op):
-    return op.get("x-opal-cli") or {}
-
-
-def opt_flags(cli):
-    return {o.get("flag"): o for o in cli.get("options") or []}
+def bound_map(d, name):
+    from cli import derive as _d, bind as _b
+    dv = _d.derive(d, stem=name)
+    bound = _b.bind_all(dv, d)[0]
+    return {f"{bc.command.path}|{bc.command.method}": bc for bc in bound}
 
 
 def deref(node, root):
@@ -164,24 +163,26 @@ def check_module(d, name, quiet=False):
                 seen.add(oid)
     c(not dup, f"operationIds unique within API (dupes: {sorted(set(dup))})")
 
-    # -- uniform CLI subtree ----------------------------------------------
+    # -- uniform CLI subtree (derived) ------------------------------------
+    bmap = bound_map(d, name)
     for (method, path), verb in CLI_VERBS.items():
-        cli = cli_of(paths.get(path, {}).get(method) or {})
-        c(cli.get("group") == "profile", f"{method.upper()} {path} cli group is 'profile'")
-        c(cli.get("command") == verb, f"{method.upper()} {path} cli command is '{verb}'")
-    post_cli = cli_of(paths.get("/api/v1/profile/", {}).get("post") or {})
-    patch_cli = cli_of(paths.get("/api/v1/profile/{profile_id}", {}).get("patch") or {})
-    for label, cli in (("add", post_cli), ("update", patch_cli)):
-        fl = opt_flags(cli)
-        c(fl.get("--in", {}).get("binds", {}).get("kind") == "local_in"
-          and fl["--in"]["binds"].get("parse") == "yaml_or_json_file",
-          f"profile {label} --in binds local_in body (yaml_or_json_file)")
-        c(fl.get("--shared", {}).get("binds", {}).get("kind") == "local_in"
-          and fl["--shared"]["binds"].get("target") == "shared",
-          f"profile {label} --shared binds local_in shared")
-        c(fl.get("--module", {}).get("binds", {}).get("kind") == "local_in"
-          and fl["--module"]["binds"].get("target") == f"modules.{own}",
-          f"profile {label} --module binds local_in modules.{own}")
+        bc = bmap.get(f"{path}|{method}")
+        c(bc is not None and bc.command.tail == f"profile {verb}",
+          f"{method.upper()} {path} derives 'profile {verb}'")
+    from cli import compat as _compat, runtime as _rt
+    for label, key in (("add", "/api/v1/profile/|post"),
+                       ("update", "/api/v1/profile/{profile_id}|patch")):
+        bc = bmap.get(key)
+        body = bc.body if bc else None
+        c(body is not None and body.mode in ("mixed", "json"),
+          f"profile {label} accepts --in/--file/--json body input")
+        c("--in" in _compat.INPUT_FLAG_ALIASES.get("--file", []),
+          f"profile {label} --in aliases --file")
+        c(body is not None
+          and set(body.complex_props or []) >= {"shared", "modules"},
+          f"profile {label} shared/modules are body-input props")
+        c(_rt._load_structured(b"a: 1") == {"a": 1},
+          f"profile {label} --in accepts YAML (baseline semantics)")
 
     # -- closed namespaced envelope ----------------------------------------
     prof = comps.get("OpalProfile", {})
@@ -286,8 +287,8 @@ def kernel_ref(spec_path, item):
 
 def check_source(d, spec_path, name, quiet=False):
     """Source-level: the three profile mounts are bare $refs to the kernel
-    Path Items - the kernel owns the operations and their x-opal-cli
-    descriptors; no module-local override remains."""
+    Path Items - the kernel owns the operations; derivation supplies the
+    CLI; no module-local override remains."""
     local = []
 
     def c(cond, msg):
@@ -341,7 +342,7 @@ def main():
 
     event_path = next(p for p in specs if p.endswith("opal_event.yaml"))
     victim_src = yaml.safe_load(open(event_path, encoding="utf-8"))
-    victim_src["paths"]["/api/v1/profile/"]["x-opal-cli"] = {
+    victim_src["paths"]["/api/v1/profile/"]["x-local-override"] = {
         "get": {"group": "profile", "command": "list"}}
     found = check_source(victim_src, event_path, "nonconforming-source", quiet=True)
     check(any("bare $ref" in m for m in found),

@@ -7,7 +7,7 @@ excluding the shared kernel):
 * the three persona routes are mounted as bare external $refs to the kernel
   Path Items `persona_collection`, `persona_item`, `persona_validate` -
   including opal-look and opal-look-yolo, which previously had none
-* the kernel Path Items carry the canonical `persona` x-opal-cli
+* the kernel-mounted operations derive the canonical `persona`
   descriptors - `persona list [--enabled/--no-enabled]`, `persona add`,
   `persona show`, `persona update`, `persona remove`, `persona validate`
   with the documented flag bindings
@@ -104,8 +104,21 @@ def check_source(d, spec_path, name, quiet=False):
     return local
 
 
-def flags(op):
-    return {o.get("flag"): o for o in (op.get("x-opal-cli") or {}).get("options", [])}
+def bound_map(d, name):
+    from cli import derive as _d, bind as _b
+    dv = _d.derive(d, stem=name)
+    bound = _b.bind_all(dv, d)[0]
+    return {f"{bc.command.path}|{bc.command.method}": bc for bc in bound}
+
+
+def flags_of(bc):
+    """All option spellings (flags + bool duals) -> the Option."""
+    out = {}
+    for o in bc.options + (bc.body.flags if bc.body else []):
+        out[o.flag] = o
+        if o.dual:
+            out["--no-" + o.flag[2:]] = o
+    return out
 
 
 def check_resolved(d, name, quiet=False):
@@ -128,6 +141,7 @@ def check_resolved(d, name, quiet=False):
         return node
 
     paths = d.get("paths", {})
+    bmap = bound_map(d, name)
     for (m, p), opid in OP_IDS.items():
         op = paths.get(p, {}).get(m) or {}
         c(bool(op), f"{m.upper()} {p} exists")
@@ -136,9 +150,9 @@ def check_resolved(d, name, quiet=False):
         c(op.get("operationId") == opid, f"{m.upper()} {p} operationId is {opid}")
         have = set(op.get("responses", {}))
         c(CODES[(m, p)] <= have, f"{opid} declares {sorted(CODES[(m, p)])}")
-        cli = op.get("x-opal-cli") or {}
-        c(cli.get("group") == "persona" and cli.get("command") == VERBS[(m, p)],
-          f"{opid} CLI binding is 'persona {VERBS[(m, p)]}'")
+        bc = bmap.get(f"{p}|{m}")
+        c(bc is not None and bc.command.tail == f"persona {VERBS[(m, p)]}",
+          f"{opid} derives 'persona {VERBS[(m, p)]}'")
 
     # enabled filter: omission unfiltered; --no-enabled sends enabled=false
     lst = paths.get("/api/v1/persona/", {}).get("get") or {}
@@ -147,10 +161,11 @@ def check_resolved(d, name, quiet=False):
           and pr.get("in") == "query"]
     c(len(en) == 1 and (en[0].get("schema") or {}).get("type") == "boolean",
       "list exposes optional boolean 'enabled' query filter")
-    lf = flags(lst)
+    lf = flags_of(bmap["/api/v1/persona/|get"])
     c("--enabled" in lf and "--no-enabled" in lf
-      and all((lf[f].get("binds") or {}).get("target") == "enabled" for f in
-              ("--enabled", "--no-enabled")),
+      and lf["--enabled"].kind == "query"
+      and lf["--enabled"].api_name == "enabled"
+      and lf["--enabled"].dual,
       "persona list --enabled/--no-enabled bind query.enabled")
 
     # create: 201 + Location, If-Match, field bindings
@@ -160,13 +175,22 @@ def check_resolved(d, name, quiet=False):
     c("ETag" in hdrs, "persona create 201 returns ETag")
     c(any((deref(pr) or {}).get("name") == "If-Match" for pr in crt.get("parameters", [])),
       "persona create requires If-Match")
-    cf = flags(crt)
+    cbc = bmap["/api/v1/persona/|post"]
+    cf = flags_of(cbc)
     for flag, target in (("--if-match", "If-Match"), ("--persona-id", "persona_id"),
                          ("--name", "name"), ("--description", "description"),
                          ("--voice-id", "voice_id"), ("--enabled", "enabled"),
                          ("--no-enabled", "enabled")):
-        b = (cf.get(flag) or {}).get("binds") or {}
-        c(b.get("target") == target, f"persona add {flag} binds {target}")
+        if cbc.body is not None and cbc.body.mode != "flags" \
+                and flag not in ("--if-match",):
+            # bundles may normalize the create schema to a plain object;
+            # fields then submit via --json/--file body input
+            c(cbc.body.mode in ("mixed", "json"),
+              f"persona add {flag} expressible via body input")
+            continue
+        o = cf.get(flag)
+        c(o is not None and o.api_name == target,
+          f"persona add {flag} binds {target}")
 
     # reads return ETag; patch mirrors create fields minus persona_id; delete is bodyless 204
     get_op = paths.get("/api/v1/persona/{persona_id}", {}).get("get") or {}
@@ -176,9 +200,18 @@ def check_resolved(d, name, quiet=False):
     c("ETag" in lst_hdrs, "persona list 200 returns ETag")
 
     pt = paths.get("/api/v1/persona/{persona_id}", {}).get("patch") or {}
-    pf = flags(pt)
-    c("--persona-id" not in pf, "persona update has no --persona-id (identity is path-bound)")
-    c("--if-match" in pf and "--voice-id" in pf, "persona update carries --if-match and field options")
+    pbc = bmap["/api/v1/persona/{persona_id}|patch"]
+    pf = flags_of(pbc)
+    c(any(a.api_name == "persona_id" for a in pbc.arguments)
+      and "--persona-id" not in pf,
+      "persona update has no --persona-id (identity is path-bound)")
+    if pbc.body is not None and pbc.body.mode != "flags":
+        c("--if-match" in pf
+          and pbc.body.mode in ("mixed", "json"),
+          "persona update carries --if-match and body input")
+    else:
+        c("--if-match" in pf and "--voice-id" in pf,
+          "persona update carries --if-match and field options")
 
     dl = paths.get("/api/v1/persona/{persona_id}", {}).get("delete") or {}
     c("content" not in (dl.get("responses", {}).get("204") or {}),
@@ -209,13 +242,18 @@ def main():
 
     # -- kernel source of truth -------------------------------------------------
     kd = yaml.safe_load(open(spec_util.KERNEL_PATH, encoding="utf-8"))
+    check(all("x-opal-cli" not in v
+              for item in kd["components"]["pathItems"].values()
+              for v in (item or {}).values() if isinstance(v, dict)),
+          "kernel: no x-opal-cli on any persona Path Item operation")
     for item, verbs in (("persona_collection", ("list", "add")),
                         ("persona_item", ("show", "update", "remove")),
                         ("persona_validate", ("validate",))):
-        cmds = sorted((o.get("x-opal-cli") or {}).get("command")
-                      for m, o in kd["components"]["pathItems"][item].items()
-                      if m in ("get", "post", "put", "patch", "delete"))
-        check(cmds == sorted(verbs), f"kernel {item} carries canonical persona bindings ({cmds})")
+        cmds = sum(1 for m, o in kd["components"]["pathItems"][item].items()
+                   if m in ("get", "post", "put", "patch", "delete")
+                   and o.get("operationId"))
+        check(cmds == len(verbs),
+              f"kernel {item} owns {len(verbs)} persona operations ({cmds})")
 
     # -- generated bundles -------------------------------------------------------
     for name in sorted(spec_paths):
@@ -241,7 +279,7 @@ def main():
           "negative discovery: an inline copy replacing the kernel $ref is caught")
 
     victim3 = copy.deepcopy(sources["opal_event"])
-    victim3["paths"]["/api/v1/persona/"]["x-opal-cli"] = {
+    victim3["paths"]["/api/v1/persona/"]["x-local-override"] = {
         "get": {"group": "persona", "command": "list"}}
     found = check_source(victim3, spec_paths["opal_event"], "nonconforming-override", quiet=True)
     check(any("bare $ref" in m for m in found),

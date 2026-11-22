@@ -21,13 +21,13 @@ One honest caveat before the fun starts: this repository ships contracts, not an
 
 ### How commands are named
 
-The kernel's `x-opal-cli-format` extension defines the shape of every command:
+Command names are derived deterministically from the OpenAPI contract — the resource hierarchy in the path supplies the group and the `operationId` supplies the verb (`list`, `add`, `show`, `update`, `remove`, plus explicit verbs for operational endpoints). The grammar is:
 
 ```text
 opal <service> [parent] [group] <command>
 ```
 
-Look and Think annotate every operation with `x-opal-cli`, so their command names come straight from the contracts. The shared kernel owns the `config`/`config setting`, `info health`, `service`, `profile`, and `persona` bindings for every module, mounted through `$ref`ed Path Items. For the rest, this cookbook proposes names that follow the same kernel format and the Look/Think vocabulary (`list`, `add`, `show`, `update`, `remove`, plus explicit verbs for operations). Proposed names are marked with **†** in the command tables.
+Historical spellings are preserved as aliases (`service health`, `config setting ...`, plural `engines`/`models` groups, `say generate`). Command names in this cookbook follow the derived vocabulary; names that differ from a strictly path-derived form are marked with **†** in the command tables.
 
 ### How options are named
 
@@ -163,12 +163,12 @@ opal say
 | `opal say config setting show` | `--name NAME` | Get setting. `GET /api/v1/setting/{key}` |
 | `opal say config setting set` | `--name NAME`, `--value VALUE` | Set setting override. `PUT /api/v1/setting/{key}` |
 | `opal say config setting remove` | `--name NAME` | Remove setting override. `DELETE /api/v1/setting/{key}` |
-| `opal say info health` † | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
+| `opal say service health` | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
 | `opal say service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
 | `opal say service stop` | — | Stop service. `POST /api/v1/service/stop` |
 | `opal say service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
 
-† Proposed name; the operation has no `x-opal-cli` annotation yet.
+† Preserved spelling; the derived form differs (see docs/cli-migration/rules.md).
 
 ### opal-listen
 
@@ -316,7 +316,7 @@ opal listen
 | `opal listen performance last` † | — | Get Last Performance. `GET /api/v1/performance/last` |
 | `opal listen performance summary` † | `--limit INT` | Get Performance Summary. `GET /api/v1/performance/summary` |
 | `opal listen performance history` † | `--limit INT` | Get Performance History. `GET /api/v1/performance/history` |
-| `opal listen info health` † | — | Service health report; host audio input devices under `details.audio_devices`. `GET /api/v1/health/` |
+| `opal listen service health` † | — | Service health report; host audio input devices under `details.audio_devices`. `GET /api/v1/health/` |
 | `opal listen service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
 | `opal listen service stop` | — | Stop service. `POST /api/v1/service/stop` |
 | `opal listen service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
@@ -327,7 +327,7 @@ opal listen
 | `opal listen persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update Persona. `PATCH /api/v1/persona/{persona_id}` |
 | `opal listen persona remove` | `<persona_id>`, `--if-match ETAG` | Delete Persona. `DELETE /api/v1/persona/{persona_id}` |
 
-† Proposed name; the operation has no `x-opal-cli` annotation yet.
+† Preserved spelling; the derived form differs (see docs/cli-migration/rules.md).
 
 ### opal-look
 
@@ -438,7 +438,7 @@ opal look
 | `opal look persona show` | `<persona_id>` | Get persona. `GET /api/v1/persona/{persona_id}` |
 | `opal look persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update persona. `PATCH /api/v1/persona/{persona_id}` |
 | `opal look persona remove` | `<persona_id>`, `--if-match ETAG` | Delete persona. `DELETE /api/v1/persona/{persona_id}` |
-| `opal look info health` | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
+| `opal look service health` | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
 | `opal look service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
 | `opal look service stop` | — | Stop service. `POST /api/v1/service/stop` |
 | `opal look service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
@@ -530,7 +530,7 @@ opal think
 | `opal think config setting show` | `--name NAME` | Get setting. `GET /api/v1/setting/{key}` |
 | `opal think config setting set` | `--name NAME`, `--value VALUE` | Set setting override. `PUT /api/v1/setting/{key}` |
 | `opal think config setting remove` | `--name NAME` | Remove setting override. `DELETE /api/v1/setting/{key}` |
-| `opal think info health` | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
+| `opal think service health` | — | Service health report (name, version, api_version, status, live, ready, details). `GET /api/v1/health/` |
 | `opal think service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
 | `opal think service stop` | — | Stop service. `POST /api/v1/service/stop` |
 | `opal think service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
@@ -629,7 +629,7 @@ opal event
 | `opal event action execute` † | `<action_id>`, `--event JSON`, `--wait` | Execute registered action manually. `POST /api/v1/action/{action_id}/execute` |
 | `opal event data execution list` † | `--status TEXT`, `--rule-id ID`, `--action-id ID`, `--event-id ID`, `--limit INT` | List executions. `GET /api/v1/execution/` |
 | `opal event data execution show` † | `<execution_id>` | Get execution result. `GET /api/v1/execution/{execution_id}` |
-| `opal event info health` † | — | Service health report; event and execution counters under `details.stats`. `GET /api/v1/health/` |
+| `opal event service health` † | — | Service health report; event and execution counters under `details.stats`. `GET /api/v1/health/` |
 | `opal event profile list` † | — | List profiles. `GET /api/v1/profile/` |
 | `opal event profile add` † | `--if-match ETAG`, `--in FILE`, `--name TEXT`, `--description TEXT`, `--is-active/--no-is-active`, `--shared FILE`, `--module FILE` | Create profile. `POST /api/v1/profile/` |
 | `opal event profile show` † | `<profile_id>` | Get profile. `GET /api/v1/profile/{profile_id}` |
@@ -653,7 +653,7 @@ opal event
 | `opal event persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update Persona. `PATCH /api/v1/persona/{persona_id}` |
 | `opal event persona remove` | `<persona_id>`, `--if-match ETAG` | Delete Persona. `DELETE /api/v1/persona/{persona_id}` |
 
-† Proposed name; the operation has no `x-opal-cli` annotation yet.
+† Preserved spelling; the derived form differs (see docs/cli-migration/rules.md).
 
 ---
 
@@ -799,7 +799,7 @@ opal say config save --out say-config.yaml
 **1. Find the microphone before accusing the software of deafness.**
 
 ```bash
-opal listen info health  # host audio input devices under .details.audio_devices
+opal listen service health  # host audio input devices under .details.audio_devices
 ```
 
 **2. Register a wakeword with a stricter threshold.**
@@ -1243,7 +1243,7 @@ opal event action update notify-webhook --timeout-seconds 5
 **17. Read the event and execution counters.**
 
 ```bash
-opal event info health  # event and execution counters under .details.stats
+opal event service health  # event and execution counters under .details.stats
 ```
 
 **18. Clear the stored event history.**
@@ -1761,11 +1761,11 @@ opal event data execution show exe-41 | opal think ask "This is a failed action 
 *say + listen + look + think + event.* Five probes, then a spoken all-clear.
 
 ```bash
-opal say info health    # .ready is true
-opal listen info health
-opal look info health
-opal think info health
-opal event info health
+opal say service health    # .ready is true
+opal listen service health
+opal look service health
+opal think service health
+opal event service health
 # machine callers should poll GET /api/v1/health/ready instead
 opal say generate "All five services report ready. Suspiciously ready." --play
 ```

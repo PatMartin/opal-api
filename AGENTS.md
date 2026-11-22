@@ -20,7 +20,9 @@
 - Test reference resolution, command coverage, naming, bindings, serialization and validation.
 - Report actual tests run, passed, failed and skipped. Never claim unexecuted tests.
 
-## Temporary migration exception
-- Existing `x-opal-cli` metadata may remain as a read-only compatibility baseline through migration steps 1–8.
-- Do not add new legacy mappings. Remove existing metadata only after fidelity tests pass and removal is approved.
-- Remove this exception after migration step 9.
+## CLI derivation (post-migration)
+- `x-opal-cli` metadata has been removed; `cli/derive.py` + `cli/bind.py`
+  derive commands and bindings from the contract, `cli/runtime.py`
+  executes them, and `cli/compat.py` holds preserved spelling aliases.
+- Compatibility aliases are parse-level conveniences in reusable CLI
+  code — never contract metadata.

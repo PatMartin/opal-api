@@ -60,10 +60,27 @@ SPOT = {
 }
 
 
-def cli_tail(op):
-    c = op.get("x-opal-cli") or {}
-    return " ".join(t for t in (c.get("parent"), c.get("group"),
-                                c.get("command")) if t) or None
+def baseline_tails(stem):
+    """Pre-removal x-opal-cli canonicals from the step-1 baseline, when
+    the migration baseline file exists (regenerable via inventory.py)."""
+    path = os.path.join(ROOT, "resources", "prompts", "migrations",
+                        "opal-cli-migration", "baseline",
+                        "baseline.json")
+    if not os.path.exists(path):
+        return None
+    import json
+    b = json.load(open(path, encoding="utf-8"))
+    out = {}
+    for s in b["services"]:
+        if s["service"] != stem:
+            continue
+        for r in s["operations"]:
+            c = r.get("cli") or {}
+            tail = " ".join(t for t in (c.get("parent"), c.get("group"),
+                                        c.get("command")) if t)
+            if tail:
+                out[f"{r['path']}|{r['method']}"] = tail
+    return out
 
 
 def main():
@@ -84,24 +101,28 @@ def main():
         check(not dv.collisions, f"{stem}: zero collisions",
               str(list(dv.collisions)[:4]))
 
-        # every bound op either matches exactly or is an approved diff
-        bound, exact, diffs = 0, 0, {}
-        for p, m, _, op in spec_util._openapi.operations(spec):
-            tail = cli_tail(op)
-            if not tail:
-                continue
-            bound += 1
-            got = ops[f"{p}|{m}"].tail
-            if got == tail:
-                exact += 1
-            else:
-                diffs[f"{p}|{m}"] = (got, tail)
-        want = dict(SHARED_DIFFS)
-        if stem == "opal_look_yolo":
-            want.update(YOLO_DIFFS)
-        check(diffs == want, f"{stem}: only approved diffs "
-              f"({bound} bound, {exact} exact)",
-              f"unexpected: {dict(list(diffs.items())[:3])}")
+        # every baseline-bound op either matches exactly or is an
+        # approved diff (skipped when the migration baseline file is
+        # absent, e.g. a fresh clone)
+        btails = baseline_tails(stem)
+        if btails is None:
+            print(f"     skip {stem}: baseline.json absent - "
+                  "legacy-diff check skipped")
+        else:
+            bound, exact, diffs = 0, 0, {}
+            for key, tail in btails.items():
+                bound += 1
+                got = ops[key].tail
+                if got == tail:
+                    exact += 1
+                else:
+                    diffs[key] = (got, tail)
+            want = dict(SHARED_DIFFS)
+            if stem == "opal_look_yolo":
+                want.update(YOLO_DIFFS)
+            check(diffs == want, f"{stem}: only approved diffs "
+                  f"({bound} bound, {exact} exact)",
+                  f"unexpected: {dict(list(diffs.items())[:3])}")
 
         for key, tail in SPOT.items():
             if key in ops:

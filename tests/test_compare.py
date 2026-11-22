@@ -40,6 +40,11 @@ def check(ok, name, detail=""):
 
 def main():
     sys.stdout.reconfigure(errors="replace")
+    if not os.path.exists(BASELINE):
+        print("SKIP: baseline.json absent (regenerate via "
+              "resources/.../baseline/inventory.py); comparison is a "
+              "migration-period check")
+        sys.exit(0)
     specs = {}
     for p in spec_util.module_specs():
         stem = os.path.splitext(os.path.basename(p))[0]

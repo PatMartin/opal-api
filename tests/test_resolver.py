@@ -123,17 +123,26 @@ def main():
         check("If-Match" in names,
               f"{os.path.basename(path)}: inherited If-Match param")
 
-    # module-key substitution applied by spec_util.load
-    spec = spec_util.load(os.path.join(ROOT, "openapi", "opal_look.yaml"))
-    hits = []
-    for p, m, _, o in ops_of(spec):
-        for opt in ((o.get("x-opal-cli") or {}).get("options") or []):
-            tgt = (opt.get("binds") or {}).get("target", "")
-            if "modules." in tgt:
-                hits.append(tgt)
-    check(any("opal-look" in t for t in hits)
-          and not any("<module-key>" in t for t in hits),
-          "<module-key> substituted with compartment", str(set(hits)))
+    # zero x-opal-cli dependency: the resolved specs carry no CLI
+    # vendor extensions anywhere
+    for path in specs:
+        spec = spec_util.load(path)
+        found = []
+
+        def _scan(node):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if str(k).startswith("x-opal-cli"):
+                        found.append(k)
+                    else:
+                        _scan(v)
+            elif isinstance(node, list):
+                for v in node:
+                    _scan(v)
+        _scan(spec)
+        check(not found,
+              f"{os.path.basename(path)}: no x-opal-cli* keys remain",
+              str(found[:4]))
 
     # --- ref safety fixtures ---
     tmp = tempfile.mkdtemp()

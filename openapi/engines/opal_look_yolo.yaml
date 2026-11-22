@@ -38,9 +38,6 @@ paths:
       - engines
       operationId: yolo_engines_list
       summary: List known engine implementations
-      x-opal-cli:
-        group: engines
-        command: list
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -75,9 +72,6 @@ paths:
       operationId: yolo_engines_discover
       summary: Refresh installed-engine availability
       description: Does not install software, download weights, or mutate persistent configuration.
-      x-opal-cli:
-        group: engines
-        command: discover
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -113,9 +107,6 @@ paths:
       - engines
       operationId: yolo_engines_show
       summary: Show an engine
-      x-opal-cli:
-        group: engines
-        command: show
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -151,9 +142,6 @@ paths:
       - engines
       operationId: yolo_engines_capabilities
       summary: Discover supported tasks and options
-      x-opal-cli:
-        group: engines
-        command: capabilities
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -187,9 +175,6 @@ paths:
       - models
       operationId: yolo_models_list
       summary: List locally registered models
-      x-opal-cli:
-        group: models
-        command: list
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -225,9 +210,6 @@ paths:
       - models
       operationId: yolo_models_show
       summary: Show a registered model
-      x-opal-cli:
-        group: models
-        command: show
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -264,9 +246,6 @@ paths:
       operationId: yolo_models_load
       summary: Load already-installed model weights into memory
       description: No automatic downloads. Safe repeated load returns current loaded state.
-      x-opal-cli:
-        group: models
-        command: load
       requestBody:
         required: false
         content:
@@ -315,9 +294,6 @@ paths:
       operationId: yolo_models_unload
       summary: Unload idle model from memory
       description: Reject with 409 if in active use; no deletion of weights.
-      x-opal-cli:
-        group: models
-        command: unload
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -353,9 +329,6 @@ paths:
       - hardware
       operationId: yolo_hardware_list
       summary: List engine-local CPU/GPU/accelerators
-      x-opal-cli:
-        group: hardware
-        command: list
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -391,9 +364,6 @@ paths:
       - hardware
       operationId: yolo_hardware_show
       summary: Show an engine-local compute device
-      x-opal-cli:
-        group: hardware
-        command: show
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -430,8 +400,6 @@ paths:
       description: Compatible with OPAL Look MVP Plus prediction semantics. This standalone engine accepts engine=yolo
         only. The source must be a reachable, explicitly allowed URI or local path on the YOLO host; no remote path
         assumption. Prediction is synchronous, and the model must be installed.
-      x-opal-cli:
-        command: predict
       requestBody:
         required: true
         content:
@@ -485,9 +453,6 @@ paths:
         one JPEG/PNG frame per request. Frame metadata is echoed unchanged, and frame results are aligned using
         stream_id/frame_id/sequence. This is NOT a YOLO stream service. Requests are synchronous with bounded concurrent
         capacity and no unbounded queues. Model selection must name an installed model.
-      x-opal-cli:
-        group: predict
-        command: frame
       requestBody:
         required: true
         content:

@@ -200,44 +200,54 @@ Each bundle incorporates external kernel references into a single document suita
 
 ### Inspect a resolved operation
 
-The test helper resolves local and shared-base references, copies path-level CLI mappings onto the corresponding operations, and substitutes `modules.<module-key>` with each module's declared profile compartment. From the repository root, run:
+The test helper resolves local and shared-base references into the effective contract a consumer sees. From the repository root, run:
 
 ```bash
-python -c "import sys; sys.path.insert(0, 'tests'); import spec_util; d = spec_util.load('openapi/opal_think.yaml'); print(d['info']['title'], d['info']['version']); print(d['paths']['/api/v1/task/']['post']['x-opal-cli'])"
+python -c "import sys; sys.path.insert(0, 'tests'); import spec_util; d = spec_util.load('openapi/opal_think.yaml'); print(d['info']['title'], d['info']['version']); print(d['paths']['/api/v1/task/']['post']['operationId'])"
 ```
 
 Expected output:
 
 ```text
 OPAL Think API 2.0.0
-{'group': 'task', 'command': 'add', 'aliases': ['create', 'ask', 'chat']}
+opal_task_add
 ```
 
 [`tests/spec_util.py`](tests/spec_util.py) is a repository-specific test utility. Use the generated bundles when a consumer needs a portable standalone OpenAPI document.
 
-### Understand CLI metadata
+### Understand CLI derivation
 
-The kernel's `x-opal-cli-format` extension defines the mapping:
+CLI commands are derived deterministically from the OpenAPI contract — no `x-opal-cli` or other vendor metadata exists. The grammar is:
 
 ```text
-opal <service> [parent] [group] <command>
+opal <service> [group] <command>
 ```
 
-For example, Think's task creation operation declares:
+- the command **group** comes from the resource hierarchy in the path
+  (`/intent/{id}/phrase` -> `intent-phrase`, action-like terminal
+  segments are excluded)
+- the **command** comes from the `operationId` remainder after the
+  service and resource words are removed, with generic verbs normalized
+  (`create`->`add`, `patch`->`update`, `put`->`set`, `delete`->`remove`)
+- path parameters become required positional arguments, query/header
+  parameters become `--kebab-case` options, scalar JSON body properties
+  become flags, and complex bodies are submitted via `--json`/`--file`
+  (file/stdin) input
+- every supported operation derives exactly one unique canonical
+  command; collisions and underivable operations are reported, never
+  silently resolved
 
-```yaml
-x-opal-cli:
-  group: task
-  command: add
-  aliases:
-  - create
-  - ask
-  - chat
-```
+For example, `POST /api/v1/task/` with `operationId: opal_task_add`
+derives `opal think task add`. Preserved historical spellings (`service
+health`, `config setting ...`, plural engine/model groups, `say
+generate`) are registered as compatibility aliases in `cli/compat.py`
+— parse-level conveniences, not contract metadata.
 
-Descriptors have a required `command` and optional `parent`, `group`, and `aliases`. Kernel Path Items carry per-operation descriptors directly, making the kernel the single source of truth for every shared-operation binding — `config`/`config setting`, `info health`, `service`, and the `profile` lifecycle. For profile `--module FILE`, the kernel binds `modules.<module-key>` and each service substitutes its declared `x-opal-profile-namespace.compartment` (e.g. `modules.opal-say` on opal-say). Module-declared bindings on `$ref` mounts may instead use a path-level per-method map; the test helper hoists that map onto operations for assertions.
-
-Look and Think currently annotate all their operations. Event, Listen, and Say have partial annotation coverage. The general Spectral rules validate descriptor shape where annotations exist, while the Look parity test explicitly checks operation coverage and command uniqueness.
+The derivation rules live in [`docs/cli-migration/rules.md`](docs/cli-migration/rules.md);
+the implementation is `cli/derive.py` (commands), `cli/bind.py`
+(arguments/options), `cli/runtime.py` (Typer registration + REST
+dispatch), and `cli/compat.py` (aliases). Coverage and collision tests
+run in `tests/test_derive_commands.py` and `tests/test_derive_args.py`.
 
 The [cookbook](docs/COOKBOOK.md) describes the intended unified Typer CLI, a Python command-line interface, and its workflows. This repository supplies metadata and documentation; installing its dependencies does not install an `opal` executable.
 
@@ -382,7 +392,7 @@ The security test also scans `openapi/proposals/*.yaml`, but most validation scr
 ## Documentation and support
 
 - [OPAL CLI Cookbook](docs/COOKBOOK.md): per-service command and REST references, individual workflows, and 50 multi-service recipes. Using those recipes requires the relevant service and CLI implementations.
-- [Shared kernel](openapi/shared/opal_kernel.yaml): reusable definitions plus `x-opal-cli-format`, `x-opal-persona`, `x-opal-authorization`, and `x-opal-event-envelope`.
+- [Shared kernel](openapi/shared/opal_kernel.yaml): reusable definitions plus `x-opal-persona`, `x-opal-authorization`, and `x-opal-event-envelope`.
 - [Service specifications](openapi/): exact paths, request/response schemas, extensions, and normative behavior.
 - [Documentation prompts](docs/create_cli.txt): source prompts for CLI documentation work.
 - [Validation workflow](.github/workflows/openapi-validate.yml): CI setup and required stages.

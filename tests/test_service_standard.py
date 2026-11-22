@@ -90,6 +90,13 @@ def check_source(d, spec_path, name, quiet=False):
     return local
 
 
+def bound_map(d, name):
+    from cli import derive as _d, bind as _b
+    dv = _d.derive(d, stem=name)
+    bound = _b.bind_all(dv, d)[0]
+    return {f"{bc.command.path}|{bc.command.method}": bc for bc in bound}
+
+
 def check_resolved(d, name, quiet=False):
     """Resolved/bundled view: operations, IDs, schemas, codes, CLI bindings."""
     local = []
@@ -116,22 +123,21 @@ def check_resolved(d, name, quiet=False):
         have = set(op.get("responses", {}))
         c(CODES[(p, m)] <= have,
           f"{opid} declares {sorted(CODES[(p, m)])}")
-        cli = op.get("x-opal-cli") or {}
         verb = {"service_start": "start", "service_stop": "stop",
                 "service_log": "log"}[MOUNTS[p]]
-        c(cli.get("group") == "service" and cli.get("command") == verb,
-          f"{opid} CLI binding is 'service {verb}'")
+        bc = bound_map(d, name).get(f"{p}|{m}")
+        c(bc is not None and bc.command.tail == f"service {verb}",
+          f"{opid} derives 'service {verb}'")
 
     start = paths.get("/api/v1/service/start", {}).get("post") or {}
     body = deref(((start.get("requestBody") or {}).get("content", {})
                   .get("application/json", {}) or {}).get("schema") or {})
     c("append" in (body.get("properties") or {}),
       "start request body carries append")
-    append_opt = [o for o in (start.get("x-opal-cli") or {}).get("options", [])
-                  if o.get("flag") == "--append"]
-    c(len(append_opt) == 1 and
-      (append_opt[0].get("binds") or {}).get("kind") == "body" and
-      (append_opt[0].get("binds") or {}).get("target") == "append",
+    sbc = bound_map(d, name)["/api/v1/service/start|post"]
+    c(sbc.body is not None
+      and any(o.api_name == "append" and o.flag == "--append"
+              and o.kind == "body" for o in sbc.body.flags),
       "service start --append binds body.append")
 
     log = paths.get("/api/v1/service/log", {}).get("get") or {}
@@ -150,12 +156,11 @@ def check_resolved(d, name, quiet=False):
     c(sch.get("minimum") == 1 and sch.get("maximum") == 1000
       and sch.get("default") == 10,
       "log --lines is query 'lines' 1-1000 default 10")
-    lines_opt = [o for o in (log.get("x-opal-cli") or {}).get("options", [])
-                 if o.get("flag") == "--lines"]
-    c(len(lines_opt) == 1 and
-      (lines_opt[0].get("binds") or {}).get("kind") == "query" and
-      (lines_opt[0].get("binds") or {}).get("target") == "lines",
-      "service log --lines binds query.lines")
+    lbc = bound_map(d, name)["/api/v1/service/log|get"]
+    c(any(o.api_name == "lines" and o.flag == "--lines"
+          and o.kind == "query" and o.minimum == 1 and o.maximum == 1000
+          and o.default == 10 for o in lbc.options),
+      "service log --lines binds query.lines (1-1000, default 10)")
 
     return local
 
@@ -173,13 +178,16 @@ def main():
 
     # -- kernel source of truth -------------------------------------------------
     kd = yaml.safe_load(open(spec_util.KERNEL_PATH, encoding="utf-8"))
+    check(all("x-opal-cli" not in v
+              for item in kd["components"]["pathItems"].values()
+              for v in (item or {}).values() if isinstance(v, dict)),
+          "kernel: no x-opal-cli on any Path Item operation")
     for item, verb in (("service_start", "start"), ("service_stop", "stop"),
                        ("service_log", "log")):
         ops = {m: o for m, o in kd["components"]["pathItems"][item].items()
                if m in ("get", "post", "put", "patch", "delete")}
-        cli = next(iter(ops.values())).get("x-opal-cli") or {}
-        check(cli.get("group") == "service" and cli.get("command") == verb,
-              f"kernel {item} carries canonical 'service {verb}' binding")
+        check(ops and all(o.get("operationId") for o in ops.values()),
+              f"kernel {item} owns the 'service {verb}' operation")
 
     # -- generated bundles ------------------------------------------------------
     for name in sorted(spec_paths):
@@ -198,7 +206,7 @@ def main():
           "negative discovery: a missing service mount is caught")
 
     victim2 = copy.deepcopy(sources["opal_event"])
-    victim2["paths"]["/api/v1/service/start"]["x-opal-cli"] = {
+    victim2["paths"]["/api/v1/service/start"]["x-local-override"] = {
         "post": {"group": "service", "command": "start"}}
     found = check_source(victim2, spec_paths["opal_event"], "nonconforming-copy", quiet=True)
     check(any("bare $ref" in m for m in found),

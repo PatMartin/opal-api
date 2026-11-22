@@ -1,15 +1,10 @@
 """Load an OPAL OpenAPI spec with $refs fully resolved.
 
-Thin wrapper over cli.openapi.resolve (the reusable resolver): applies
-OPAL-specific normalization on top of the generic resolution so tests
-assert against the effective contract a consumer sees.
-
-- Path-level `x-opal-cli` per-method maps are hoisted onto the operations
-  they describe (module-declared bindings on $ref-mounted Path Items).
-- Kernel `modules.<module-key>` binds targets are substituted with the
-  receiving module's declared compartment key.
+Thin wrapper over cli.openapi.resolve (the reusable resolver) kept so
+the test suite and tooling share one entry point for loading the
+effective contract a consumer sees: internal/external refs inlined,
+kernel Path Items mounted, inherited parameters merged.
 """
-import copy
 import os
 import sys
 
@@ -24,57 +19,9 @@ KERNEL_PATH = os.path.join(ROOT, "openapi", "shared", "opal_kernel.yaml")
 _METHODS = _openapi.METHODS
 
 
-def _hoist_cli(spec):
-    """Module-declared bindings on mounted Path Items may carry per-op
-    x-opal-cli metadata as a path-level {method: value} map (an extension
-    beside $ref cannot inject into operations defined in another document).
-    Kernel-owned Path Items carry per-operation descriptors natively and need
-    no hoisting. For the resolved view, copy each map entry onto the operation
-    it describes."""
-    for item in (spec.get("paths") or {}).values():
-        if not isinstance(item, dict):
-            continue
-        cli = item.get("x-opal-cli")
-        if isinstance(cli, dict) and any(m in cli for m in _METHODS):
-            for m in _METHODS:
-                if m in cli and isinstance(item.get(m), dict):
-                    item[m].setdefault("x-opal-cli", cli[m])
-    return spec
-
-
-def _resolve_module_key(spec):
-    """Kernel-owned CLI descriptors use `modules.<module-key>` as the binds
-    target for `--module FILE`; each receiving module substitutes its own
-    compartment key (declared via `x-opal-profile-namespace.compartment`)."""
-    comp = (spec.get("x-opal-profile-namespace") or {}).get("compartment")
-    if not comp:
-        return spec
-
-    def walk(node):
-        if isinstance(node, dict):
-            for k, v in node.items():
-                if isinstance(v, str) and "<module-key>" in v:
-                    node[k] = v.replace("<module-key>", comp)
-                else:
-                    walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-
-    for item in (spec.get("paths") or {}).values():
-        if isinstance(item, dict):
-            for op in item.values():
-                if isinstance(op, dict) and "x-opal-cli" in op:
-                    walk(op["x-opal-cli"])
-    return spec
-
-
 def load(path):
-    """Return the spec at `path` with all $refs resolved, plus OPAL
-    normalization: hoisted mount-map CLI bindings and substituted
-    <module-key> binds targets."""
-    spec = _openapi.resolve(path)
-    return _resolve_module_key(_hoist_cli(spec))
+    """Return the spec at `path` with all $refs resolved."""
+    return _openapi.resolve(path)
 
 
 def module_specs():

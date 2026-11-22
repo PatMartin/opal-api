@@ -87,7 +87,7 @@ def _make_handler(bc, ctx, group_default=False):
         _pyname(o.api_name), inspect.Parameter.KEYWORD_ONLY,
         annotation=_annotation_for(o), default=None)
         for o in opts if not o.required]
-    if bc.body and bc.body.mode in ("mixed", "json"):
+    if bc.body and bc.body.mode in ("mixed", "json", "flags"):
         params.append(inspect.Parameter(
             "json_body", inspect.Parameter.KEYWORD_ONLY,
             annotation=Annotated[Optional[str], typer.Option(
@@ -101,7 +101,7 @@ def _make_handler(bc, ctx, group_default=False):
                     f"--{kebab(n)}-file",
                     help=f"JSON file for the '{n}' body property.")],
                 default=None))
-    if bc.body and bc.body.mode in ("mixed", "json", "file"):
+    if bc.body and bc.body.mode in ("mixed", "json", "file", "flags"):
         freq = bc.body.mode == "file" and bc.body.file_required
         p = inspect.Parameter(
             "body_file", inspect.Parameter.KEYWORD_ONLY,
@@ -142,6 +142,17 @@ def _read_body_file(path):
         return f.read()
 
 
+def _load_structured(raw):
+    """JSON by contract; YAML accepted as a client-side convenience for
+    snapshot/document files (baseline --in semantics)."""
+    text = raw.decode() if isinstance(raw, bytes) else raw
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        import yaml
+        return yaml.safe_load(text)
+
+
 def _build_body(bc, kwargs):
     body = bc.body
     if body is None:
@@ -157,7 +168,7 @@ def _build_body(bc, kwargs):
             return _multipart(bc, kwargs, raw), body.media_type
         return raw, body.media_type
     if raw is not None:
-        base = json.loads(raw.decode())
+        base = _load_structured(raw)
     if not isinstance(base, dict):
         if body.mode == "json":
             return json.dumps(base).encode(), body.media_type
@@ -171,7 +182,7 @@ def _build_body(bc, kwargs):
         for n in body.complex_props:
             fpath = kwargs.get(_pyname(kebab(n)) + "_file")
             if fpath is not None:
-                base[n] = json.loads(_read_body_file(fpath).decode())
+                base[n] = _load_structured(_read_body_file(fpath))
         if body.mode == "flags" or base:
             return json.dumps(base).encode(), "application/json"
         return None, None

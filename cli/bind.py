@@ -142,13 +142,31 @@ def _param_option(p, kind):
     return opt
 
 
-def bind(command, item, op):
+def _deref(node, doc, depth=0):
+    """Resolve internal '#/components/...' refs (bundled docs keep
+    them; the resolver only inlines when loading files)."""
+    while (isinstance(node, dict) and "$ref" in node and depth < 8
+           and node["$ref"].startswith("#/")):
+        frag = node["$ref"][2:].split("/")
+        nxt = doc
+        for part in frag:
+            nxt = (nxt or {}).get(part)
+        if not isinstance(nxt, dict) or nxt is node:
+            break
+        node, depth = nxt, depth + 1
+    return node
+
+
+def bind(command, item, op, doc=None):
     """Bind a derived Command to arguments/options from its resolved
-    Path Item + Operation."""
+    Path Item + Operation. `doc` (the containing spec) is used to
+    resolve internal '#/components/*' refs left by bundlers."""
     args, opts, collisions = [], [], []
+    doc = doc or {}
 
     params = {}
     for p in (item.get("parameters") or []) + (op.get("parameters") or []):
+        p = _deref(p, doc)
         if isinstance(p, dict) and p.get("name"):
             params[(p.get("in"), p.get("name"))] = p
 
@@ -167,7 +185,7 @@ def bind(command, item, op):
         if where in ("query", "header"):
             opts.append(_param_option(p, where))
 
-    body = _bind_body(op)
+    body = _bind_body(op, doc)
 
     # flag-collision detection + source-prefixed disambiguation.
     # Synthetic input flags (--json/--file/--output) are reserved per
@@ -201,15 +219,16 @@ def bind(command, item, op):
     return BoundCommand(command, args, opts, body, collisions)
 
 
-def _bind_body(op):
+def _bind_body(op, doc=None):
     rb = op.get("requestBody")
     if not isinstance(rb, dict) or not rb.get("content"):
         return None
-    content = rb["content"]
+    content = _deref(rb, doc or {})["content"]
     required = bool(rb.get("required"))
 
     if "multipart/form-data" in content:
-        sch = (content["multipart/form-data"].get("schema") or {})
+        sch = _deref(content["multipart/form-data"].get("schema") or {},
+                     doc or {})
         props, req = schema_props(sch)
         body = BodyBinding("file", "multipart/form-data", required,
                            required_props=sorted(req))
@@ -237,7 +256,7 @@ def _bind_body(op):
         # ndjson/octet-stream/etc: raw body via file/stdin passthrough
         return BodyBinding("file", mt, required, file_prop="raw")
 
-    sch = content[mt].get("schema") or {}
+    sch = _deref(content[mt].get("schema") or {}, doc or {})
     props, req = schema_props(sch)
     flags, complex_props = [], []
     for n, ps in props.items():
@@ -275,7 +294,7 @@ def bind_all(derivation, spec):
             continue
         item = items.get(c.path) or {}
         op = item.get(c.method) or {}
-        bc = bind(c, item, op)
+        bc = bind(c, item, op, spec)
         bound.append(bc)
         collisions += [(c.tail, x) for x in bc.collisions]
     return bound, collisions

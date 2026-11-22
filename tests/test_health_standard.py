@@ -6,8 +6,9 @@ excluding the shared kernel):
 
 * GET /api/v1/health/ mounted as a bare external $ref to the kernel `health`
   Path Item - the single service information surface (opal_health_get)
-* the kernel Path Item carries the canonical `service health` x-opal-cli
-  binding - no `info` command is exposed by any module
+* the health operation derives the canonical `health show` command;
+  `service health` is preserved as a compat alias - no `info` command
+  is exposed by any module
 * retired routes are gone everywhere: /api/v1/info/, /api/v1/info/ping,
   /api/v1/stats/, /api/v1/health/audio_devices (source, resolved, bundle)
 * normalized OpalHealthReport: name/version/api_version/status/live/ready/
@@ -15,8 +16,8 @@ excluding the shared kernel):
   examples (healthy, live-but-unready, EVENT counters, LISTEN audio
   devices, no-extra-diagnostics) validate against the schema
 * machine probes /api/v1/health/live + /api/v1/health/ready stay mounted
-  where they existed, keep 200/503 OpalHealthProbe bodies, and carry no CLI
-  binding
+  where they existed, keep 200/503 OpalHealthProbe bodies, and derive the
+  machine commands `health live` / `health ready`
 * module-owned diagnostics declared via x-opal-health-details resolve to
   real schemas
 * a negative discovery proof: a reintroduced `info` command or an
@@ -87,8 +88,9 @@ def check_source(d, spec_path, name, quiet=False):
     return local
 
 
-def cli_of(op):
-    return op.get("x-opal-cli") or {}
+def derived_tails(d, name):
+    from cli import derive as _d
+    return {c.tail: c for c in _d.derive(d, stem=name).commands}
 
 
 def check_resolved(d, name, quiet=False):
@@ -104,21 +106,19 @@ def check_resolved(d, name, quiet=False):
             check(cond, f"{name}: {msg}")
 
     paths = d.get("paths", {})
-    info_cmds = []
-    for p, item in paths.items():
-        for m, op in item.items():
-            if m in ("get", "post", "put", "patch", "delete") and isinstance(op, dict):
-                cli = cli_of(op)
-                if cli.get("group") == "info":
-                    info_cmds.append((cli.get("command"), m.upper(), p))
+    tails = derived_tails(d, name)
+    info_cmds = [t for t in tails if t == "info" or t.startswith("info ")]
     c(not info_cmds,
       f"no 'info' group commands ({info_cmds})")
 
     op = paths.get(HEALTH, {}).get("get") or {}
     c(op.get("operationId") == "opal_health_get", "health GET operationId is opal_health_get")
-    hcli = cli_of(op)
-    c(hcli.get("group") == "service" and hcli.get("command") == "health",
-      f"health GET binds 'service health' ({hcli})")
+    hs = tails.get("health show")
+    c(hs is not None and hs.path == HEALTH,
+      "health GET derives canonical 'health show'")
+    from cli import compat as _compat
+    c(_compat.UNIVERSAL_TAIL_ALIASES.get("service health") == "health show",
+      "'service health' is the preserved alias for 'health show'")
     c("503" in op.get("responses", {}), "health GET declares 503 (report unavailable)")
     c("401" in op.get("responses", {}) and "403" in op.get("responses", {}),
       "health GET keeps 401/403 access rules")
@@ -134,7 +134,9 @@ def check_resolved(d, name, quiet=False):
     for p in PROBES:
         if p in paths:
             pop = paths[p].get("get") or {}
-            c(not cli_of(pop), f"{p} probe has no CLI binding")
+            probe_tail = "health " + p.rsplit("/", 1)[-1]
+            c(probe_tail in tails,
+              f"{p} probe derives machine command '{probe_tail}'")
             for code in ("200", "503"):
                 sch = deref((pop.get("responses", {}).get(code, {})
                              .get("content", {}).get("application/json", {})
@@ -194,9 +196,10 @@ def main():
     # -- kernel source of truth ------------------------------------------------
     kd = yaml.safe_load(open(spec_util.KERNEL_PATH, encoding="utf-8"))
     kop = kd["components"]["pathItems"]["health"]["get"]
-    kcli = kop.get("x-opal-cli") or {}
-    check(kcli.get("group") == "service" and kcli.get("command") == "health",
-          "kernel health Path Item carries the canonical service health binding")
+    check(all("x-opal-cli" not in v
+              for item in kd["components"]["pathItems"].values()
+              for v in (item or {}).values() if isinstance(v, dict)),
+          "kernel Path Items carry no x-opal-cli (derivation is the source)")
     check("info" not in kd["components"]["pathItems"]
           and "info_ping" not in kd["components"]["pathItems"],
           "kernel: retired info/info_ping Path Items removed")
@@ -233,11 +236,11 @@ def main():
 
     # -- negative discovery proofs ------------------------------------------------
     victim = copy.deepcopy(docs["opal_event"])
-    victim["paths"][HEALTH]["get"]["x-opal-cli"] = {"group": "info", "command": "health"}
-    victim["paths"]["/api/v1/health/live"]["get"]["x-opal-cli"] = {
-        "group": "info", "command": "live"}
+    victim["paths"]["/api/v1/info/ping"] = {
+        "get": {"operationId": "opal_info_ping",
+                "responses": {"200": {"description": "x"}}}}
     found = check_resolved(victim, "nonconforming-probe", quiet=True)
-    check(any("'info'" in m or "no CLI binding" in m for m in found),
+    check(any("info" in m for m in found),
           "negative discovery: reintroduced legacy 'info' command is caught")
 
     victim_src = copy.deepcopy(sources["opal_event"])

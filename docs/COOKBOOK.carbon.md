@@ -130,7 +130,7 @@ explicit request field  >  persona binding  >  active profile's modules.<svc>  >
 
 ### CLI Conventions and Ergonomics
 
-The kernel's `x-opal-cli-format` maps every annotated REST operation to:
+Commands derive deterministically from each REST operation's path and `operationId` (no vendor metadata):
 
 ```text
 opal <service> [parent] [group] <command> [ARGS] [OPTIONS]
@@ -251,7 +251,7 @@ opal
     └── service               start | stop | log
 ```
 
-*(Machine-only Kubernetes/systemd probes `GET /api/v1/health/live` and `GET /api/v1/health/ready` intentionally omit CLI bindings; human and script callers use `opal <svc> info health`.)*
+*(The Kubernetes/systemd probes `GET /api/v1/health/live` and `GET /api/v1/health/ready` derive the machine commands `health live`/`health ready`; human and script callers use `opal <svc> service health`.)*
 
 ---
 
@@ -340,7 +340,7 @@ opal say service start
 **2. Check the unified health report to confirm Say is live and ready.**
 
 ```bash
-opal say info health
+opal say service health
 ```
 
 **3. List the host-installed TTS engines Say discovered at startup.**
@@ -492,7 +492,7 @@ opal listen service start
 **2. Inspect service health and discover host microphones under `.details.audio_devices`.**
 
 ```bash
-opal listen info health
+opal listen service health
 ```
 
 **3. Register the `"hey opal"` wakeword with an `0.85` confidence floor.**
@@ -644,7 +644,7 @@ opal look service start
 **2. Check service readiness (note: Look reports healthy even with zero AI engines installed).**
 
 ```bash
-opal look info health
+opal look service health
 ```
 
 **3. Scan the host for installed detection engine adapters (YOLO, RF-DETR, RT-DETR, D-FINE).**
@@ -796,7 +796,7 @@ opal think service start
 **2. Check health, model availability, and active task counts.**
 
 ```bash
-opal think info health
+opal think service health
 ```
 
 **3. List all models discovered from configured provider adapters.**
@@ -948,7 +948,7 @@ opal event service start
 **2. Inspect service health and read event/execution counters under `.details.stats`.**
 
 ```bash
-opal event info health
+opal event service health
 ```
 
 **3. Publish a doorbell event (`202 Accepted` returns a `PublishReceipt`).**
@@ -2314,12 +2314,12 @@ opal think service start --append
 opal listen service start --append
 
 # 2. Verify health across all modules
-opal event info health
-opal say info health
-opal look-yolo info health
-opal look info health
-opal think info health
-opal listen info health
+opal event service health
+opal say service health
+opal look-yolo service health
+opal look service health
+opal think service health
+opal listen service health
 
 # 3. Record fleet boot on the event bus and announce readiness
 opal event data event publish --topic ops.fleet.started --source boot-script --data '{"modules":6}'

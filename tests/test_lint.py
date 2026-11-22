@@ -162,19 +162,6 @@ def m_precond(d):
     res.pop("428", None)
 
 
-def m_cli_descriptor(d):
-    # Legacy string annotation replaces the structured descriptor.
-    op = d["paths"]["/api/v1/task/"]["get"]
-    assert op["x-opal-cli"]["command"] == "list"
-    op["x-opal-cli"] = "task list"
-
-
-def m_cli_map(d):
-    # Path-level per-method map gains a non-method key.
-    item = d["paths"]["/api/v1/profile/"]
-    item["x-opal-cli"] = {"get": {"command": "list"}, "bogus": {"command": "list"}}
-
-
 CASES = [
     ("missing If-Match on config mutation", "look", m_ifmatch, "look", "opal-look-config-ifmatch", 0),
     ("missing 503 probe response", "look", m_probe, "look", "opal-look-health-probe", 0),
@@ -190,8 +177,6 @@ CASES = [
     ("201 without Location", "look", m_location, "opal", "opal-201-location-header", 0),
     ("duplicate operationId", "look", m_dup_opid, "generic", "operation-operationId-unique", 0),
     ("broken $ref", "look", m_broken_ref, "generic", "invalid-ref", 0),
-    ("legacy string cli annotation", "think", m_cli_descriptor, "opal", "opal-cli-descriptor", 0),
-    ("cli method map non-method key", "think", m_cli_map, "opal", "opal-cli-method-map", 0),
 ]
 
 

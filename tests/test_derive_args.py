@@ -25,6 +25,32 @@ def check(ok, name, detail=""):
     failures += 0 if ok else 1
 
 
+def _baseline_binds(stem):
+    """(path, method) -> [(kind, target)] binds from the step-1 baseline
+    file, when present."""
+    path = os.path.join(ROOT, "resources", "prompts", "migrations",
+                        "opal-cli-migration", "baseline",
+                        "baseline.json")
+    if not os.path.exists(path):
+        return None
+    import json
+    b = json.load(open(path, encoding="utf-8"))
+    out = {}
+    for s in b["services"]:
+        if s["service"] != stem:
+            continue
+        for r in s["operations"]:
+            binds = []
+            for opt in (r.get("cli") or {}).get("options") or []:
+                bd = opt.get("binds") or {}
+                if bd.get("kind") in ("local_in", "local_out"):
+                    continue
+                binds.append((bd.get("kind"),
+                              str(bd.get("target") or "")))
+            out[(r["path"], r["method"])] = binds
+    return out
+
+
 def flag_map(bc):
     return {o.flag: o for o in bc.options + (bc.body.flags if bc.body
                                            else [])}
@@ -67,30 +93,32 @@ def main():
                   f"{stem}: {bc.command.tail} args kebab + required")
 
         # baseline binds coverage: every binds target is expressible
-        uncovered = []
-        for p, m, _, op in openapi.operations(spec):
-            bc = by_key[f"{p}|{m}"]
-            api_inputs = ({a.api_name for a in bc.arguments}
-                          | {o.api_name for o in bc.options}
-                          | ({o.api_name for o in bc.body.flags}
-                             | set(bc.body.complex_props)
-                             | set(bc.body.required_props)
-                             if bc.body else set()))
-            for opt in (op.get("x-opal-cli") or {}).get("options") or []:
-                b = opt.get("binds") or {}
-                kind, tgt = b.get("kind"), str(b.get("target") or "")
-                if kind in ("local_in", "local_out"):
-                    continue
-                head = tgt.split(".", 1)[0]
-                if kind == "body":
-                    if bc.body is None or head not in api_inputs:
-                        uncovered.append(f"{m.upper()} {p} --{opt.get('flag')} "
-                                         f"body:{tgt}")
-                elif tgt not in api_inputs:
-                    uncovered.append(f"{m.upper()} {p} --{opt.get('flag')} "
-                                     f"{kind}:{tgt}")
-        check(not uncovered, f"{stem}: baseline binds covered by derived "
-              "inputs", str(uncovered[:4]))
+        # (skipped when the migration baseline file is absent)
+        btails = _baseline_binds(stem)
+        if btails is None:
+            print(f"     skip {stem}: baseline.json absent - "
+                  "binds-coverage check skipped")
+        else:
+            uncovered = []
+            for (p, m), binds in btails.items():
+                bc = by_key[f"{p}|{m}"]
+                api_inputs = ({a.api_name for a in bc.arguments}
+                              | {o.api_name for o in bc.options}
+                              | ({o.api_name for o in bc.body.flags}
+                                 | set(bc.body.complex_props)
+                                 | set(bc.body.required_props)
+                                 if bc.body else set()))
+                for kind, tgt in binds:
+                    head = tgt.split(".", 1)[0]
+                    if kind == "body":
+                        if bc.body is None or head not in api_inputs:
+                            uncovered.append(
+                                f"{m.upper()} {p} body:{tgt}")
+                    elif tgt not in api_inputs:
+                        uncovered.append(
+                            f"{m.upper()} {p} {kind}:{tgt}")
+            check(not uncovered, f"{stem}: baseline binds covered by "
+                  "derived inputs", str(uncovered[:4]))
 
     check(total_bound == 263, "all 263 commands bound", str(total_bound))
     check(total_collisions == 0, "zero flag collisions in corpus",
