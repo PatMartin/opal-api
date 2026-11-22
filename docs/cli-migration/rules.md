@@ -82,3 +82,38 @@ These five maps are universal — identical for every service and kernel op.
   yolo `engines`/`models` *bindings* are flagged as inconsistent).
 - HTTP method never names the command; it only breaks the last-resort
   tie (4c) and validates nothing else.
+
+## 6. Arguments and options (step 5)
+
+`cli/bind.py` binds each derived command to its REST surface:
+
+- **Path params** -> required positional arguments, kebab-case, in path
+  order.
+- **Query/header params** -> `--kebab-case` options; `required` follows
+  the contract. `X-Opal-*` correlation headers become *context* options
+  (`context=True` — transport-managed, still listed for completeness).
+- **JSON request bodies** -> properties classified by schema:
+  - scalar (`string|integer|number|boolean`, nullable `anyOf` variants
+    included) -> flag `--kebab-case`.
+  - `any` (unconstrained or composition spanning complex types) -> flag
+    parsed as JSON-or-string (`--value '{...}'`).
+  - complex (`object`, `array`) -> NOT a flag; body input only.
+  - All props flag-able -> mode `flags` (required props become required
+    flags when the body is required).
+  - Any complex prop -> mode `mixed`: scalar flags remain as
+    conveniences (all optional); the whole body is always submittable
+    via `--json` / file / stdin.
+  - No flag-able props -> mode `json` (body input only).
+- **Non-JSON bodies** -> mode `file`: raw passthrough via `--file`/stdin;
+  `multipart/form-data` exposes the binary prop as `--file` and scalar
+  form fields as flags.
+- **Validation metadata** -> `enum`, `minimum`/`maximum`, `pattern`,
+  `default` are carried on each option; `boolean` options get
+  `--flag/--no-flag` duals (`dual=True`).
+- **Name collisions** -> detected and deterministically disambiguated
+  by source prefix (`--query-x`, `--body-x`, `--header-x`); reported,
+  never silently dropped. Corpus: zero collisions.
+- Positional-vs-flag style is the universal rule (path params are
+  positionals). Baseline conventions that bound path params as options
+  (e.g. `--name` -> `path:key`) are a documented divergence for
+  step 7/8 compat aliasing.
