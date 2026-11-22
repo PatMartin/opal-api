@@ -106,6 +106,7 @@ class BodyBinding:
     complex_props: list = field(default_factory=list)
     required_props: list = field(default_factory=list)
     file_prop: str = None
+    file_required: bool = False
 
 
 @dataclass
@@ -168,9 +169,22 @@ def bind(command, item, op):
 
     body = _bind_body(op)
 
-    # flag-collision detection + source-prefixed disambiguation
+    # flag-collision detection + source-prefixed disambiguation.
+    # Synthetic input flags (--json/--file/--output) are reserved per
+    # body mode; a real param/prop colliding with one is renamed.
+    reserved = {"--output"}
+    if body and body.mode in ("mixed", "json"):
+        reserved |= {"--json", "--file"}
+    elif body and body.mode == "file":
+        reserved |= {"--file"}
     used = {}
     for o in (opts + (body.flags if body else [])):
+        if o.flag in reserved:
+            collisions.append(
+                f"{o.flag}: reserved input flag; "
+                f"{o.kind}:{o.api_name} renamed --{o.kind}-{o.api_name}")
+            o.flag = f"--{o.kind}-{o.api_name}"
+            o.collision = True
         if o.flag in used:
             prev = used[o.flag]
             if not prev.collision:
@@ -201,8 +215,12 @@ def _bind_body(op):
                            required_props=sorted(req))
         for n, ps in props.items():
             kind, t, nul = prop_type(ps)
-            if (ps.get("format") or "") == "binary" or t == "binary":
+            if ((ps.get("format") or "") == "binary"
+                    or ps.get("contentMediaType") or n == "file"):
+                # binary upload field: served by the synthetic --file
+                # body input, not a value flag
                 body.file_prop = n
+                body.file_required = required and n in req
             elif kind == "scalar":
                 o = Option(n, "--" + kebab(n), "form", type=t,
                            required=required and n in req,
