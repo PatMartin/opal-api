@@ -1,0 +1,372 @@
+<!doctype html><meta charset=utf-8><style>body{font:14px/1.45 Consolas,monospace;background:#111;color:#ddd;padding:1em}.k{color:#ff5555}.a{color:#4cc2ff}.d{color:#777}</style><pre>opal look-yolo  (35 commands, 23 kernel-inherited)<br>
+  predict   post /api/v1/predict<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  engine<br>
+    capabilities   get /api/v1/engine/{engine_id}/capabilities<br>
+    discover   post /api/v1/engine/discover<br>
+    list   get /api/v1/engine/<br>
+    show   get /api/v1/engine/{engine_id}<br>
+  hardware<br>
+    list   get /api/v1/hardware/<br>
+    show   get /api/v1/hardware/{device_id}<br>
+  health<br>
+    show   get /api/v1/health/<br>
+  model<br>
+    list   get /api/v1/model/<br>
+    load   post /api/v1/model/{model_id}/load<br>
+    show   get /api/v1/model/{model_id}<br>
+    unload   post /api/v1/model/{model_id}/unload<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  predict<br>
+    frame   post /api/v1/predict/frame<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+<br>
+opal event  (45 commands, 25 kernel-inherited)<br>
+  action<br>
+    add   post /api/v1/action/<br>
+    execute   post /api/v1/action/{action_id}/execute<br>
+    list   get /api/v1/action/<br>
+    remove   delete /api/v1/action/{action_id}<br>
+    show   get /api/v1/action/{action_id}<br>
+    update   patch /api/v1/action/{action_id}<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  event<br>
+    clear   delete /api/v1/event/<br>
+    list   get /api/v1/event/<br>
+    publish   post /api/v1/event/<br>
+    remove   delete /api/v1/event/{event_id}<br>
+    show   get /api/v1/event/{event_id}<br>
+  execution<br>
+    list   get /api/v1/execution/<br>
+    show   get /api/v1/execution/{execution_id}<br>
+  health<br>
+    live   get /api/v1/health/live<br>
+    ready   get /api/v1/health/ready<br>
+    show   get /api/v1/health/<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  rule<br>
+    add   post /api/v1/rule/<br>
+    list   get /api/v1/rule/<br>
+    remove   delete /api/v1/rule/{rule_id}<br>
+    show   get /api/v1/rule/{rule_id}<br>
+    test   post /api/v1/rule/{rule_id}/test<br>
+    update   patch /api/v1/rule/{rule_id}<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+  topic<br>
+    list   get /api/v1/topic/<br>
+<br>
+opal listen  (63 commands, 25 kernel-inherited)<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  failed-utterance<br>
+    add   post /api/v1/failed_utterance/<br>
+    list   get /api/v1/failed_utterance/<br>
+    remove   delete /api/v1/failed_utterance/{failed_utterance_id}<br>
+    show   get /api/v1/failed_utterance/{failed_utterance_id}<br>
+    update   patch /api/v1/failed_utterance/{failed_utterance_id}<br>
+  health<br>
+    live   get /api/v1/health/live<br>
+    ready   get /api/v1/health/ready<br>
+    show   get /api/v1/health/<br>
+  intent<br>
+    add   post /api/v1/intent/<br>
+    list   get /api/v1/intent/<br>
+    remove   delete /api/v1/intent/{intent_id}<br>
+    show   get /api/v1/intent/{intent_id}<br>
+    update   patch /api/v1/intent/{intent_id}<br>
+  intent-phrase<br>
+    add   post /api/v1/intent/{intent_id}/phrase<br>
+    list   get /api/v1/intent/{intent_id}/phrase<br>
+    remove   delete /api/v1/intent/{intent_id}/phrase/{phrase_id}<br>
+  performance<br>
+    history   get /api/v1/performance/history<br>
+    last   get /api/v1/performance/last<br>
+    summary   get /api/v1/performance/summary<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  recognition<br>
+    start   post /api/v1/recognition/start<br>
+    status   get /api/v1/recognition/status<br>
+    stop   post /api/v1/recognition/stop<br>
+    stream   get /api/v1/recognition/stream<br>
+    test-audio   post /api/v1/recognition/test_audio<br>
+    test-text   post /api/v1/recognition/test_text<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+  slot<br>
+    add   post /api/v1/slot/<br>
+    list   get /api/v1/slot/<br>
+    remove   delete /api/v1/slot/{slot_id}<br>
+    show   get /api/v1/slot/{slot_id}<br>
+    update   patch /api/v1/slot/{slot_id}<br>
+  slot-value<br>
+    add   post /api/v1/slot/{slot_id}/value<br>
+    list   get /api/v1/slot/{slot_id}/value<br>
+    remove   delete /api/v1/slot/{slot_id}/value/{value_id}<br>
+  slot-value-alias<br>
+    add   post /api/v1/slot/{slot_id}/value/{value_id}/alias<br>
+    list   get /api/v1/slot/{slot_id}/value/{value_id}/alias<br>
+    remove   delete /api/v1/slot/{slot_id}/value/{value_id}/alias/{alias_id}<br>
+  wakeword<br>
+    add   post /api/v1/wakeword/<br>
+    list   get /api/v1/wakeword/<br>
+    remove   delete /api/v1/wakeword/{wakeword_id}<br>
+    show   get /api/v1/wakeword/{wakeword_id}<br>
+    update   patch /api/v1/wakeword/{wakeword_id}<br>
+<br>
+opal look  (45 commands, 28 kernel-inherited)<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  engine<br>
+    capabilities   get /api/v1/engine/{engine_id}/capabilities<br>
+    discover   post /api/v1/engine/discover<br>
+    list   get /api/v1/engine/<br>
+    show   get /api/v1/engine/{engine_id}<br>
+    update   patch /api/v1/engine/{engine_id}<br>
+  hardware<br>
+    list   get /api/v1/hardware/<br>
+    show   get /api/v1/hardware/{device_id}<br>
+  health<br>
+    live   get /api/v1/health/live<br>
+    ready   get /api/v1/health/ready<br>
+    show   get /api/v1/health/<br>
+  model<br>
+    list   get /api/v1/model/<br>
+    load   post /api/v1/model/{model_id}/load<br>
+    show   get /api/v1/model/{model_id}<br>
+    unload   post /api/v1/model/{model_id}/unload<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  predict<br>
+    image   post /api/v1/predict<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+  stream<br>
+    list   get /api/v1/stream/<br>
+    metrics   get /api/v1/stream/{stream_id}/metrics<br>
+    show   get /api/v1/stream/{stream_id}<br>
+    snapshot   get /api/v1/stream/{stream_id}/snapshot<br>
+    start   post /api/v1/stream/<br>
+    stop   post /api/v1/stream/{stream_id}/stop<br>
+    watch   get /api/v1/stream/{stream_id}/events<br>
+    watch-video   get /api/v1/stream/{stream_id}/video<br>
+<br>
+opal say  (39 commands, 28 kernel-inherited)<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  engine<br>
+    list   get /api/v1/engine/<br>
+    show   get /api/v1/engine/{engine_id}<br>
+    update   patch /api/v1/engine/{engine_id}<br>
+    validate   post /api/v1/engine/{engine_id}/validate<br>
+  generate<br>
+    speech   post /api/v1/generate<br>
+    stream-speech   post /api/v1/generate/stream<br>
+  generate-stream<br>
+    speech-incremental   post /api/v1/generate/stream/incremental<br>
+  health<br>
+    live   get /api/v1/health/live<br>
+    ready   get /api/v1/health/ready<br>
+    show   get /api/v1/health/<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+  voice<br>
+    add   post /api/v1/voice/<br>
+    list   get /api/v1/voice/<br>
+    remove   delete /api/v1/voice/{voice_id}<br>
+    show   get /api/v1/voice/{voice_id}<br>
+    test   post /api/v1/voice/{voice_id}/test<br>
+    update   patch /api/v1/voice/{voice_id}<br>
+    validate   post /api/v1/voice/{voice_id}/validate<br>
+<br>
+opal think  (36 commands, 25 kernel-inherited)<br>
+  config<br>
+    load   post /api/v1/config/load<br>
+    save   post /api/v1/config/save<br>
+    validate   post /api/v1/config/validate<br>
+    setting list   alias -> setting list<br>
+    setting remove   alias -> setting remove<br>
+    setting set   alias -> setting set<br>
+    setting show   alias -> setting show<br>
+  health<br>
+    live   get /api/v1/health/live<br>
+    ready   get /api/v1/health/ready<br>
+    show   get /api/v1/health/<br>
+  model<br>
+    list   get /api/v1/model/<br>
+    show   get /api/v1/model/{model_id}<br>
+  persona<br>
+    add   post /api/v1/persona/<br>
+    list   get /api/v1/persona/<br>
+    remove   delete /api/v1/persona/{persona_id}<br>
+    show   get /api/v1/persona/{persona_id}<br>
+    update   patch /api/v1/persona/{persona_id}<br>
+    validate   post /api/v1/persona/{persona_id}/validate<br>
+  profile<br>
+    activate   post /api/v1/profile/{profile_id}/activate<br>
+    add   post /api/v1/profile/<br>
+    list   get /api/v1/profile/<br>
+    remove   delete /api/v1/profile/{profile_id}<br>
+    show   get /api/v1/profile/{profile_id}<br>
+    update   patch /api/v1/profile/{profile_id}<br>
+  service<br>
+    log   get /api/v1/service/log<br>
+    start   post /api/v1/service/start<br>
+    stop   post /api/v1/service/stop<br>
+    health   alias -> health show<br>
+  session<br>
+    add   post /api/v1/session/<br>
+    list   get /api/v1/session/<br>
+    remove   delete /api/v1/session/{session_id}<br>
+    show   get /api/v1/session/{session_id}<br>
+  setting<br>
+    list   get /api/v1/setting/<br>
+    remove   delete /api/v1/setting/{key}<br>
+    set   put /api/v1/setting/{key}<br>
+    show   get /api/v1/setting/{key}<br>
+  task<br>
+    add   post /api/v1/task/<br>
+    cancel   post /api/v1/task/{task_id}/cancel<br>
+    list   get /api/v1/task/<br>
+    show   get /api/v1/task/{task_id}<br>
+    watch   get /api/v1/task/{task_id}/stream<br>
+    create   alias -> task add<br>
+</pre>
