@@ -7,12 +7,11 @@
     "validate": "redocly lint \"openapi/*.yaml\" \"openapi/engines/*.yaml\"",
     "lint": "spectral lint -r .spectral.yaml \"openapi/*.yaml\" \"openapi/engines/*.yaml\"",
     "lint:opal": "spectral lint -r .spectral.opal.yaml \"openapi/*.yaml\" \"openapi/engines/*.yaml\"",
-    "check": "npm run validate && npm run lint && npm run lint:opal && npm run lint:kernel && npm run lint:look && npm run lint:think && npm run bundle && npm run test:config && npm run test:lint && npm run test:event150 && npm run test:think-event && npm run test:look-cli && npm run test:listen150 && npm run test:say150 && npm run test:rest-security && npm run test:profiles && npm run test:health && npm run test:service && npm run test:persona",
+    "check": "npm run validate && npm run lint && npm run lint:opal && npm run lint:kernel && npm run lint:look && npm run lint:think && npm run bundle && npm run test:config && npm run test:lint && npm run test:event150 && npm run test:think-event && npm run test:resolver && npm run test:derive && npm run test:runtime && npm run test:compat && npm run test:audit && npm run test:listen150 && npm run test:say150 && npm run test:rest-security && npm run test:profiles && npm run test:health && npm run test:service && npm run test:persona",
     "lint:look": "spectral lint -r .spectral.opal.look.yaml openapi/opal_look.yaml",
     "test:lint": "python tests/test_lint.py",
     "test:event150": "python tests/test_event_150.py",
     "test:think-event": "python tests/test_think_event.py",
-    "test:look-cli": "python tests/test_look_cli.py",
     "test:listen150": "python tests/test_listen_150.py",
     "test:say150": "python tests/test_say_150.py",
     "test:rest-security": "python tests/test_rest_security.py",
@@ -23,7 +22,12 @@
     "lint:think": "spectral lint -r .spectral.opal.think.yaml openapi/opal_think.yaml",
     "lint:kernel": "spectral lint -r .spectral.opal.yaml openapi/shared/opal_kernel.yaml",
     "bundle": "python tests/bundle_specs.py",
-    "test:config": "python tests/test_config_standard.py"
+    "test:config": "python tests/test_config_standard.py",
+    "test:derive": "python tests/test_derive_commands.py && python tests/test_derive_args.py",
+    "test:runtime": "python tests/test_runtime.py",
+    "test:compat": "python tests/test_compat.py",
+    "test:resolver": "python tests/test_resolver.py",
+    "test:audit": "python tests/test_audit.py"
   },
   "repository": {
     "type": "git",
