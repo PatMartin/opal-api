@@ -77,7 +77,7 @@ def main():
 
     # query option binding + numeric coercion
     ev_reqs = []
-    eapp = app_for("opal_event", ev_reqs)
+    eapp = app_for("opal_bus", ev_reqs)
     r = runner.invoke(eapp, ["event", "list", "--limit", "5"])
     check(r.exit_code == 0 and ev_reqs[0]["query"].get("limit") == 5,
           "limit query option bound as int", str(ev_reqs[0]["query"]))

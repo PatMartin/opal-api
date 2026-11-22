@@ -265,23 +265,23 @@ def main():
         check_resolved(bd, name + " bundle")
 
     # -- negative discovery proofs ------------------------------------------------
-    victim = copy.deepcopy(sources["opal_event"])
+    victim = copy.deepcopy(sources["opal_bus"])
     del victim["paths"]["/api/v1/persona/"]
-    found = check_source(victim, spec_paths["opal_event"], "nonconforming-missing", quiet=True)
+    found = check_source(victim, spec_paths["opal_bus"], "nonconforming-missing", quiet=True)
     check(any("persona" in m for m in found),
           "negative discovery: a missing persona mount is caught")
 
-    victim2 = copy.deepcopy(sources["opal_event"])
-    victim2["paths"]["/api/v1/persona/"] = {"get": docs["opal_event"]["paths"]
+    victim2 = copy.deepcopy(sources["opal_bus"])
+    victim2["paths"]["/api/v1/persona/"] = {"get": docs["opal_bus"]["paths"]
                                            ["/api/v1/persona/"]["get"]}
-    found = check_source(victim2, spec_paths["opal_event"], "nonconforming-inline", quiet=True)
+    found = check_source(victim2, spec_paths["opal_bus"], "nonconforming-inline", quiet=True)
     check(any("bare $ref" in m for m in found),
           "negative discovery: an inline copy replacing the kernel $ref is caught")
 
-    victim3 = copy.deepcopy(sources["opal_event"])
+    victim3 = copy.deepcopy(sources["opal_bus"])
     victim3["paths"]["/api/v1/persona/"]["x-local-override"] = {
         "get": {"group": "persona", "command": "list"}}
-    found = check_source(victim3, spec_paths["opal_event"], "nonconforming-override", quiet=True)
+    found = check_source(victim3, spec_paths["opal_bus"], "nonconforming-override", quiet=True)
     check(any("bare $ref" in m for m in found),
           "negative discovery: a local CLI override on the mount is caught")
 

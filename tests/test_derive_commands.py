@@ -24,7 +24,7 @@ def check(ok, name, detail=""):
     failures += 0 if ok else 1
 
 
-EXPECTED_OPS = {"opal_event": 45, "opal_listen": 63, "opal_look": 45,
+EXPECTED_OPS = {"opal_bus": 45, "opal_listen": 63, "opal_look": 45,
                 "opal_say": 39, "opal_think": 36, "opal_look_yolo": 35}
 
 # approved derived-vs-binding differences: path -> (derived, bound)

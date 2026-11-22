@@ -235,7 +235,7 @@ def main():
         check_resolved(bd, name + " bundle")
 
     # -- negative discovery proofs ------------------------------------------------
-    victim = copy.deepcopy(docs["opal_event"])
+    victim = copy.deepcopy(docs["opal_bus"])
     victim["paths"]["/api/v1/info/ping"] = {
         "get": {"operationId": "opal_info_ping",
                 "responses": {"200": {"description": "x"}}}}
@@ -243,10 +243,10 @@ def main():
     check(any("info" in m for m in found),
           "negative discovery: reintroduced legacy 'info' command is caught")
 
-    victim_src = copy.deepcopy(sources["opal_event"])
+    victim_src = copy.deepcopy(sources["opal_bus"])
     victim_src["paths"][HEALTH] = {
-        "get": docs["opal_event"]["paths"][HEALTH]["get"]}
-    found = check_source(victim_src, spec_paths["opal_event"], "nonconforming-source", quiet=True)
+        "get": docs["opal_bus"]["paths"][HEALTH]["get"]}
+    found = check_source(victim_src, spec_paths["opal_bus"], "nonconforming-source", quiet=True)
     check(any("bare $ref" in m for m in found),
           "negative discovery: inline copy replacing the kernel $ref is caught")
 

@@ -2,7 +2,7 @@
   "name": "opal-api",
   "version": "1.0.0",
   "private": true,
-  "description": "OPAL suite OpenAPI contracts (event, listen, look, say, think, engines) and their validation tooling.",
+  "description": "OPAL suite OpenAPI contracts (bus, listen, look, say, think, engines) and their validation tooling.",
   "scripts": {
     "validate": "redocly lint \"openapi/*.yaml\" \"openapi/engines/*.yaml\"",
     "lint": "spectral lint -r .spectral.yaml \"openapi/*.yaml\" \"openapi/engines/*.yaml\"",

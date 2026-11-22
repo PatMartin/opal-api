@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spec_util  # noqa: E402
 THINK = os.path.join(ROOT, "openapi", "opal_think.yaml")
-EVENT = os.path.join(ROOT, "openapi", "opal_event.yaml")
+EVENT = os.path.join(ROOT, "openapi", "opal_bus.yaml")
 
 failures = 0
 
@@ -27,7 +27,7 @@ def check(ok, name, detail=""):
 def main():
     think = spec_util.load(THINK)
     event = spec_util.load(EVENT)
-    integ = think.get("x-opal-event-integration", {})
+    integ = think.get("x-opal-bus-integration", {})
     auth = event.get("x-opal-authorization", {})
 
     # THINK principal: exactly the declared scopes, no more

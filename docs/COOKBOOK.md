@@ -10,9 +10,9 @@ One honest caveat before the fun starts: this repository ships contracts, not an
 
 - [Before you cook](#before-you-cook)
 - [Part 1: Interface](#part-1-interface)
-  - [opal-say](#opal-say) · [opal-listen](#opal-listen) · [opal-look](#opal-look) · [opal-think](#opal-think) · [opal-event](#opal-event)
+  - [opal-say](#opal-say) · [opal-listen](#opal-listen) · [opal-look](#opal-look) · [opal-think](#opal-think) · [opal-bus](#opal-bus)
 - [Part 2: Usecases](#part-2-usecases)
-  - [opal-say](#opal-say-usecases) · [opal-listen](#opal-listen-usecases) · [opal-look](#opal-look-usecases) · [opal-think](#opal-think-usecases) · [opal-event](#opal-event-usecases)
+  - [opal-say](#opal-say-usecases) · [opal-listen](#opal-listen-usecases) · [opal-look](#opal-look-usecases) · [opal-think](#opal-think-usecases) · [opal-bus](#opal-bus-usecases)
 - [Part 3: Combined](#part-3-combined)
   - [Plumbing](#plumbing-do-this-once)
   - [Voice lab](#voice-lab) · [Eyes on the property](#eyes-on-the-property) · [The classroom](#the-classroom) · [Voice assistant](#voice-assistant) · [Home automation](#home-automation) · [Office and computer](#office-and-computer) · [Fleet operations](#fleet-operations)
@@ -56,7 +56,7 @@ These live in the CLI, not in the contracts. The recipes lean on them, so here t
 
 ### Assumptions in the examples
 
-- **Addresses.** Event, Say, and Think all list `127.0.0.1:8080` as their example server; Look lists `127.0.0.1:8082` and Listen lists `localhost:8000`. Since three services cannot share one port, where a recipe needs one service to call another it assumes Event on `8080`, Say on `8081`, Look on `8082`, Think on `8083`, and Listen on `8000`. Adjust to your deployment.
+- **Addresses.** Bus, Say, and Think all list `127.0.0.1:8080` as their example server; Look lists `127.0.0.1:8082` and Listen lists `localhost:8000`. Since three services cannot share one port, where a recipe needs one service to call another it assumes Bus on `8080`, Say on `8081`, Look on `8082`, Think on `8083`, and Listen on `8000`. Adjust to your deployment.
 - **Identifiers.** Voices (`en-gb-alan-low`), engines (`piper`), cameras (`cam-front`), models (`ollama:llama3.2`), and IDs such as `ses-42` or `tsk-123` are examples. Use the IDs your services return.
 - **Shell.** Examples use POSIX quoting. In PowerShell, keep the single quotes around JSON and escape inner double quotes as your version requires.
 - **Copy button.** Every snippet is a fenced code block, so GitHub and most Markdown viewers render a copy button in its top-right corner.
@@ -445,7 +445,7 @@ opal look
 
 ### opal-think
 
-Bounded reasoning tasks over configured models. Think can discover and execute actions registered in Event, but it cannot administer them.
+Bounded reasoning tasks over configured models. Think can discover and execute actions registered in Bus, but it cannot administer them.
 
 #### Typer command tree
 
@@ -541,14 +541,14 @@ opal think
 | `opal think persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update Persona. `PATCH /api/v1/persona/{persona_id}` |
 | `opal think persona remove` | `<persona_id>`, `--if-match ETAG` | Delete Persona. `DELETE /api/v1/persona/{persona_id}` |
 
-### opal-event
+### opal-bus
 
 Event publication, rule routing, and registered shell, HTTP, and Python actions. A `202` here means "admitted", never "delivered"; the bus is best effort and proud of it.
 
 #### Typer command tree
 
 ```text
-opal event
+opal bus
 ├── data
 │   ├── event             list | publish | clear | show | remove
 │   ├── topic             list
@@ -609,49 +609,49 @@ opal event
 
 | COMMAND | OPTIONS | DESCRIPTION |
 |---|---|---|
-| `opal event data event list` † | `--limit INT`, `--topic TEXT`, `--source TEXT`, `--from ISO`, `--to ISO` | List stored events. `GET /api/v1/event/` |
-| `opal event data event publish` † | `--id ID`, `--topic TEXT`, `--source TEXT`, `--timestamp ISO`, `--data JSON` | Publish an event (202 means admitted, not delivered). `POST /api/v1/event/` |
-| `opal event data event clear` † | — | Clear all stored events. `DELETE /api/v1/event/` |
-| `opal event data event show` † | `<event_id>` | Get stored event. `GET /api/v1/event/{event_id}` |
-| `opal event data event remove` † | `<event_id>` | Delete stored event. `DELETE /api/v1/event/{event_id}` |
-| `opal event data topic list` † | — | List observed topics. `GET /api/v1/topic/` |
-| `opal event rule list` † | — | List rules. `GET /api/v1/rule/` |
-| `opal event rule add` † | `--if-match ETAG`, `--id ID`, `--enabled/--no-enabled`, `--topic TEXT`, `--conditions JSON`, `--actions JSON` | Create rule. `POST /api/v1/rule/` |
-| `opal event rule show` † | `<rule_id>` | Get rule. `GET /api/v1/rule/{rule_id}` |
-| `opal event rule update` † | `<rule_id>`, `--if-match ETAG`, `--enabled/--no-enabled`, `--topic TEXT`, `--conditions JSON`, `--actions JSON` | Partially update rule. `PATCH /api/v1/rule/{rule_id}` |
-| `opal event rule remove` † | `<rule_id>`, `--if-match ETAG` | Delete rule. `DELETE /api/v1/rule/{rule_id}` |
-| `opal event rule test` † | `<rule_id>`, `--event JSON` | Evaluate rule without execution. `POST /api/v1/rule/{rule_id}/test` |
-| `opal event action list` † | — | List actions. `GET /api/v1/action/` |
-| `opal event action add` † | `--if-match ETAG`, `--id ID`, `--type [shell\|http\|python]`, `--enabled/--no-enabled`, `--description TEXT`, `--input-schema JSON`, `--keywords JSON`, `--suggested-prompts JSON`, `--mode [exec\|sh\|bash\|cmd\|powershell]`, `--executable PATH`, `--script-path PATH`, `--args JSON`, `--stdin [event_json\|none]`, `--timeout-seconds INT`, `--method [GET\|POST\|PUT\|PATCH\|DELETE]`, `--url URL`, `--headers JSON`, `--body JSON`, `--body-mode [template\|event_json\|none]`, `--module TEXT`, `--function TEXT` | Create action. `POST /api/v1/action/` |
-| `opal event action show` † | `<action_id>` | Get action. `GET /api/v1/action/{action_id}` |
-| `opal event action update` † | `<action_id>`, `--if-match ETAG`, `--enabled/--no-enabled`, `--mode [exec\|sh\|bash\|cmd\|powershell]`, `--executable PATH`, `--script-path PATH`, `--args JSON`, `--stdin [event_json\|none]`, `--timeout-seconds INT`, `--description TEXT`, `--input-schema JSON`, `--keywords JSON`, `--suggested-prompts JSON`, `--method [GET\|POST\|PUT\|PATCH\|DELETE]`, `--url URL`, `--headers JSON`, `--body JSON`, `--body-mode [template\|event_json\|none]`, `--module TEXT`, `--function TEXT` | Partially update action. `PATCH /api/v1/action/{action_id}` |
-| `opal event action remove` † | `<action_id>`, `--if-match ETAG` | Delete unused action. `DELETE /api/v1/action/{action_id}` |
-| `opal event action execute` † | `<action_id>`, `--event JSON`, `--wait` | Execute registered action manually. `POST /api/v1/action/{action_id}/execute` |
-| `opal event data execution list` † | `--status TEXT`, `--rule-id ID`, `--action-id ID`, `--event-id ID`, `--limit INT` | List executions. `GET /api/v1/execution/` |
-| `opal event data execution show` † | `<execution_id>` | Get execution result. `GET /api/v1/execution/{execution_id}` |
-| `opal event service health` † | — | Service health report; event and execution counters under `details.stats`. `GET /api/v1/health/` |
-| `opal event profile list` † | — | List profiles. `GET /api/v1/profile/` |
-| `opal event profile add` † | `--if-match ETAG`, `--in FILE`, `--name TEXT`, `--description TEXT`, `--is-active/--no-is-active`, `--shared FILE`, `--module FILE` | Create profile. `POST /api/v1/profile/` |
-| `opal event profile show` † | `<profile_id>` | Get profile. `GET /api/v1/profile/{profile_id}` |
-| `opal event profile update` † | `<profile_id>`, `--if-match ETAG`, `--in FILE`, `--name TEXT`, `--description TEXT`, `--is-active/--no-is-active`, `--shared FILE`, `--module FILE` | Update profile. `PATCH /api/v1/profile/{profile_id}` |
-| `opal event profile remove` † | `<profile_id>`, `--if-match ETAG` | Delete profile. `DELETE /api/v1/profile/{profile_id}` |
-| `opal event profile activate` † | `<profile_id>`, `--if-match ETAG` | Activate profile. `POST /api/v1/profile/{profile_id}/activate` |
-| `opal event config save` | `--out FILE` | Save snapshot to managed store or file. `POST /api/v1/config/save` |
-| `opal event config load` | `--in FILE` | Load managed or file snapshot atomically. `POST /api/v1/config/load` |
-| `opal event config validate` | `--in FILE` | Validate live config or a file snapshot. `POST /api/v1/config/validate` |
-| `opal event config setting list` | — | List settings. `GET /api/v1/setting/` |
-| `opal event config setting show` | `--name NAME` | Get setting. `GET /api/v1/setting/{key}` |
-| `opal event config setting set` | `--name NAME`, `--value VALUE` | Set setting override. `PUT /api/v1/setting/{key}` |
-| `opal event config setting remove` | `--name NAME` | Remove setting override. `DELETE /api/v1/setting/{key}` |
-| `opal event service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
-| `opal event service stop` | — | Stop service. `POST /api/v1/service/stop` |
-| `opal event service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
-| `opal event persona list` | `--enabled/--no-enabled` | List Personas. `GET /api/v1/persona/` |
-| `opal event persona add` | `--if-match ETAG`, `--persona-id ID`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Create Persona. `POST /api/v1/persona/` |
-| `opal event persona validate` | `<persona_id>` | Validate Persona. `POST /api/v1/persona/{persona_id}/validate` |
-| `opal event persona show` | `<persona_id>` | Get Persona. `GET /api/v1/persona/{persona_id}` |
-| `opal event persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update Persona. `PATCH /api/v1/persona/{persona_id}` |
-| `opal event persona remove` | `<persona_id>`, `--if-match ETAG` | Delete Persona. `DELETE /api/v1/persona/{persona_id}` |
+| `opal bus data event list` † | `--limit INT`, `--topic TEXT`, `--source TEXT`, `--from ISO`, `--to ISO` | List stored events. `GET /api/v1/event/` |
+| `opal bus data event publish` † | `--id ID`, `--topic TEXT`, `--source TEXT`, `--timestamp ISO`, `--data JSON` | Publish an event (202 means admitted, not delivered). `POST /api/v1/event/` |
+| `opal bus data event clear` † | — | Clear all stored events. `DELETE /api/v1/event/` |
+| `opal bus data event show` † | `<event_id>` | Get stored event. `GET /api/v1/event/{event_id}` |
+| `opal bus data event remove` † | `<event_id>` | Delete stored event. `DELETE /api/v1/event/{event_id}` |
+| `opal bus data topic list` † | — | List observed topics. `GET /api/v1/topic/` |
+| `opal bus rule list` † | — | List rules. `GET /api/v1/rule/` |
+| `opal bus rule add` † | `--if-match ETAG`, `--id ID`, `--enabled/--no-enabled`, `--topic TEXT`, `--conditions JSON`, `--actions JSON` | Create rule. `POST /api/v1/rule/` |
+| `opal bus rule show` † | `<rule_id>` | Get rule. `GET /api/v1/rule/{rule_id}` |
+| `opal bus rule update` † | `<rule_id>`, `--if-match ETAG`, `--enabled/--no-enabled`, `--topic TEXT`, `--conditions JSON`, `--actions JSON` | Partially update rule. `PATCH /api/v1/rule/{rule_id}` |
+| `opal bus rule remove` † | `<rule_id>`, `--if-match ETAG` | Delete rule. `DELETE /api/v1/rule/{rule_id}` |
+| `opal bus rule test` † | `<rule_id>`, `--event JSON` | Evaluate rule without execution. `POST /api/v1/rule/{rule_id}/test` |
+| `opal bus action list` † | — | List actions. `GET /api/v1/action/` |
+| `opal bus action add` † | `--if-match ETAG`, `--id ID`, `--type [shell\|http\|python]`, `--enabled/--no-enabled`, `--description TEXT`, `--input-schema JSON`, `--keywords JSON`, `--suggested-prompts JSON`, `--mode [exec\|sh\|bash\|cmd\|powershell]`, `--executable PATH`, `--script-path PATH`, `--args JSON`, `--stdin [event_json\|none]`, `--timeout-seconds INT`, `--method [GET\|POST\|PUT\|PATCH\|DELETE]`, `--url URL`, `--headers JSON`, `--body JSON`, `--body-mode [template\|event_json\|none]`, `--module TEXT`, `--function TEXT` | Create action. `POST /api/v1/action/` |
+| `opal bus action show` † | `<action_id>` | Get action. `GET /api/v1/action/{action_id}` |
+| `opal bus action update` † | `<action_id>`, `--if-match ETAG`, `--enabled/--no-enabled`, `--mode [exec\|sh\|bash\|cmd\|powershell]`, `--executable PATH`, `--script-path PATH`, `--args JSON`, `--stdin [event_json\|none]`, `--timeout-seconds INT`, `--description TEXT`, `--input-schema JSON`, `--keywords JSON`, `--suggested-prompts JSON`, `--method [GET\|POST\|PUT\|PATCH\|DELETE]`, `--url URL`, `--headers JSON`, `--body JSON`, `--body-mode [template\|event_json\|none]`, `--module TEXT`, `--function TEXT` | Partially update action. `PATCH /api/v1/action/{action_id}` |
+| `opal bus action remove` † | `<action_id>`, `--if-match ETAG` | Delete unused action. `DELETE /api/v1/action/{action_id}` |
+| `opal bus action execute` † | `<action_id>`, `--event JSON`, `--wait` | Execute registered action manually. `POST /api/v1/action/{action_id}/execute` |
+| `opal bus data execution list` † | `--status TEXT`, `--rule-id ID`, `--action-id ID`, `--event-id ID`, `--limit INT` | List executions. `GET /api/v1/execution/` |
+| `opal bus data execution show` † | `<execution_id>` | Get execution result. `GET /api/v1/execution/{execution_id}` |
+| `opal bus service health` † | — | Service health report; event and execution counters under `details.stats`. `GET /api/v1/health/` |
+| `opal bus profile list` † | — | List profiles. `GET /api/v1/profile/` |
+| `opal bus profile add` † | `--if-match ETAG`, `--in FILE`, `--name TEXT`, `--description TEXT`, `--is-active/--no-is-active`, `--shared FILE`, `--module FILE` | Create profile. `POST /api/v1/profile/` |
+| `opal bus profile show` † | `<profile_id>` | Get profile. `GET /api/v1/profile/{profile_id}` |
+| `opal bus profile update` † | `<profile_id>`, `--if-match ETAG`, `--in FILE`, `--name TEXT`, `--description TEXT`, `--is-active/--no-is-active`, `--shared FILE`, `--module FILE` | Update profile. `PATCH /api/v1/profile/{profile_id}` |
+| `opal bus profile remove` † | `<profile_id>`, `--if-match ETAG` | Delete profile. `DELETE /api/v1/profile/{profile_id}` |
+| `opal bus profile activate` † | `<profile_id>`, `--if-match ETAG` | Activate profile. `POST /api/v1/profile/{profile_id}/activate` |
+| `opal bus config save` | `--out FILE` | Save snapshot to managed store or file. `POST /api/v1/config/save` |
+| `opal bus config load` | `--in FILE` | Load managed or file snapshot atomically. `POST /api/v1/config/load` |
+| `opal bus config validate` | `--in FILE` | Validate live config or a file snapshot. `POST /api/v1/config/validate` |
+| `opal bus config setting list` | — | List settings. `GET /api/v1/setting/` |
+| `opal bus config setting show` | `--name NAME` | Get setting. `GET /api/v1/setting/{key}` |
+| `opal bus config setting set` | `--name NAME`, `--value VALUE` | Set setting override. `PUT /api/v1/setting/{key}` |
+| `opal bus config setting remove` | `--name NAME` | Remove setting override. `DELETE /api/v1/setting/{key}` |
+| `opal bus service start` | `--append/--no-append` | Start service. `POST /api/v1/service/start` |
+| `opal bus service stop` | — | Stop service. `POST /api/v1/service/stop` |
+| `opal bus service log` | `--lines INT` | Tail service log. `GET /api/v1/service/log` |
+| `opal bus persona list` | `--enabled/--no-enabled` | List Personas. `GET /api/v1/persona/` |
+| `opal bus persona add` | `--if-match ETAG`, `--persona-id ID`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Create Persona. `POST /api/v1/persona/` |
+| `opal bus persona validate` | `<persona_id>` | Validate Persona. `POST /api/v1/persona/{persona_id}/validate` |
+| `opal bus persona show` | `<persona_id>` | Get Persona. `GET /api/v1/persona/{persona_id}` |
+| `opal bus persona update` | `<persona_id>`, `--if-match ETAG`, `--name TEXT`, `--description TEXT`, `--voice-id ID`, `--enabled/--no-enabled` | Update Persona. `PATCH /api/v1/persona/{persona_id}` |
+| `opal bus persona remove` | `<persona_id>`, `--if-match ETAG` | Delete Persona. `DELETE /api/v1/persona/{persona_id}` |
 
 † Preserved spelling; the derived form differs (see docs/cli-migration/rules.md).
 
@@ -1140,128 +1140,128 @@ opal think config setting set --name task.retention_days --value 14
 opal think persona add --persona-id amy --name Amy --description "Ops assistant" --voice-id en-gb-alan-low
 ```
 
-<a id="opal-event-usecases"></a>
+<a id="opal-bus-usecases"></a>
 
-### opal-event
+### opal-bus
 
 **1. Publish an event.**
 
 ```bash
-opal event data event publish --topic home.doorbell.pressed --data '{"door":"front"}'
+opal bus data event publish --topic home.doorbell.pressed --data '{"door":"front"}'
 ```
 
 **2. Publish a sensor reading with a named source.**
 
 ```bash
-opal event data event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}'
+opal bus data event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}'
 ```
 
 **3. List the five most recent doorbell events.**
 
 ```bash
-opal event data event list --topic home.doorbell.pressed --limit 5
+opal bus data event list --topic home.doorbell.pressed --limit 5
 ```
 
 **4. See every topic the service has observed.**
 
 ```bash
-opal event data topic list
+opal bus data topic list
 ```
 
 **5. Register a shell action that plays a chime.**
 
 ```bash
-opal event action add --id ring-bell --type shell --mode exec --executable /usr/bin/aplay --args '["/opt/sounds/ding-dong.wav"]' --stdin none --description "Play the doorbell chime."
+opal bus action add --id ring-bell --type shell --mode exec --executable /usr/bin/aplay --args '["/opt/sounds/ding-dong.wav"]' --stdin none --description "Play the doorbell chime."
 ```
 
 **6. Register an HTTP action that forwards the whole event to a webhook.**
 
 ```bash
-opal event action add --id notify-webhook --type http --method POST --url https://hooks.example.com/opal --body-mode event_json --timeout-seconds 10
+opal bus action add --id notify-webhook --type http --method POST --url https://hooks.example.com/opal --body-mode event_json --timeout-seconds 10
 ```
 
 **7. Register an HTTP action with a templated body.**
 
 ```bash
-opal event action add --id log-door --type http --method POST --url https://hooks.example.com/doors --body-mode template --body '{"door":"{{data.door}}","event":"{{event}}"}'
+opal bus action add --id log-door --type http --method POST --url https://hooks.example.com/doors --body-mode template --body '{"door":"{{data.door}}","event":"{{event}}"}'
 ```
 
 **8. Register a Python plugin action.**
 
 ```bash
-opal event action add --id process-detection --type python --module opal_plugin --function process_detection --timeout-seconds 30
+opal bus action add --id process-detection --type python --module opal_plugin --function process_detection --timeout-seconds 30
 ```
 
 **9. Route doorbell events to the chime.**
 
 ```bash
-opal event rule add --id doorbell-chime --topic home.doorbell.pressed --conditions '[]' --actions '["ring-bell"]'
+opal bus rule add --id doorbell-chime --topic home.doorbell.pressed --conditions '[]' --actions '["ring-bell"]'
 ```
 
 **10. Route a whole topic family, but only when a condition holds.**
 
 ```bash
-opal event rule add --id dry-tomatoes --topic 'garden.*' --conditions '[{"path":"data.moisture_pct","operator":"lt","value":20}]' --actions '["notify-webhook"]'
+opal bus rule add --id dry-tomatoes --topic 'garden.*' --conditions '[{"path":"data.moisture_pct","operator":"lt","value":20}]' --actions '["notify-webhook"]'
 ```
 
 **11. Dry-run a rule against a sample event; no actions fire.**
 
 ```bash
-opal event rule test dry-tomatoes --event '{"topic":"garden.soil.moisture","data":{"bed":"tomatoes","moisture_pct":14.2}}'
+opal bus rule test dry-tomatoes --event '{"topic":"garden.soil.moisture","data":{"bed":"tomatoes","moisture_pct":14.2}}'
 ```
 
 **12. Fire an action by hand and wait for the result.**
 
 ```bash
-opal event action execute ring-bell --event '{"topic":"manual.test","data":{}}' --wait
+opal bus action execute ring-bell --event '{"topic":"manual.test","data":{}}' --wait
 ```
 
 **13. List recent failed executions.**
 
 ```bash
-opal event data execution list --status failed --limit 20
+opal bus data execution list --status failed --limit 20
 ```
 
 **14. See everything one action has done lately.**
 
 ```bash
-opal event data execution list --action-id ring-bell --limit 10
+opal bus data execution list --action-id ring-bell --limit 10
 ```
 
 **15. Disable a rule without deleting it.**
 
 ```bash
-opal event rule update dry-tomatoes --no-enabled
+opal bus rule update dry-tomatoes --no-enabled
 ```
 
 **16. Tighten an action's timeout.**
 
 ```bash
-opal event action update notify-webhook --timeout-seconds 5
+opal bus action update notify-webhook --timeout-seconds 5
 ```
 
 **17. Read the event and execution counters.**
 
 ```bash
-opal event service health  # event and execution counters under .details.stats
+opal bus service health  # event and execution counters under .details.stats
 ```
 
 **18. Clear the stored event history.**
 
 ```bash
-opal event data event clear
+opal bus data event clear
 ```
 
 **19. Cap the size of accepted events.**
 
 ```bash
-opal event config setting set --name max_event_bytes --value 262144
+opal bus config setting set --name max_event_bytes --value 262144
 ```
 
 **20. Snapshot the configuration before rewiring the house.**
 
 ```bash
-opal event config save
+opal bus config save
 ```
 
 ---
@@ -1276,36 +1276,36 @@ Fifty recipes that use two or more services. Pipes between `opal` commands are t
 
 Most recipes rely on a few shared fixtures. Set them up first.
 
-**Let Think find Event**, so tasks can discover and execute registered actions:
+**Let Think find Bus**, so tasks can discover and execute registered actions:
 
 ```bash
 opal think config setting set --name event.base_url --value '"http://127.0.0.1:8080"'
 ```
 
-**Let Listen publish live matches** to Event on `opal.listen.intent.match`. Only live microphone matches are published; `test-text` and `test-audio` results never are.
+**Let Listen publish live matches** to Bus on `opal.listen.intent.match`. Only live microphone matches are published; `test-text` and `test-audio` results never are.
 
 ```bash
 opal listen config setting set --name event_publication_enabled --value true
 opal listen config setting set --name event_transport --value '"http"'
 ```
 
-**Register a `speak` action.** Say returns audio bytes and plays nothing, so an HTTP action that posts to Say would synthesize speech that nobody hears. The `speak` action runs the CLI on the Event host instead, where `--play` reaches a speaker. Adjust the executable path to wherever `opal` is installed.
+**Register a `speak` action.** Say returns audio bytes and plays nothing, so an HTTP action that posts to Say would synthesize speech that nobody hears. The `speak` action runs the CLI on the Bus host instead, where `--play` reaches a speaker. Adjust the executable path to wherever `opal` is installed.
 
 ```bash
-opal event action add --id speak --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","{{data.text}}","--play"]' --stdin none --description "Speak data.text aloud through OPAL Say on this host's speakers." --keywords '["speak","say","announce"]' --input-schema '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'
+opal bus action add --id speak --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","{{data.text}}","--play"]' --stdin none --description "Speak data.text aloud through OPAL Say on this host's speakers." --keywords '["speak","say","announce"]' --input-schema '{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}'
 ```
 
 Things to know before you wire anything:
 
 - **Rule topics** are an exact topic or a `prefix.*` pattern. Conditions are ANDed. There are no timers, aggregation, or rule chains.
 - **Templates** use `{{data.path}}` or `{{event}}`. A missing path fails the execution with `template_error`.
-- **HTTP action destinations** must be on Event's allowlist.
+- **HTTP action destinations** must be on Bus's allowlist.
 - **Referenced resources must exist.** Recipes name streams, engines, models, intents, and sessions by ID without always creating them. Part 2 shows how to create each kind.
 - **Speech is a Think decision.** Recipes that tell Think to "use the speak action" depend on the model choosing to call it. Read the task record with `opal think task show` when the house stays silent.
 - **Payload field names are assumed.** The contracts name the topics (`opal.listen.intent.match`) but do not fix the fields under `data`. These recipes assume Listen publishes its recognition result fields (`data.intent_name`, `data.slot_values`, `data.transcript`) and that republished Look stream events carry the SSE detection payload (`data.detections[0].class_name`). Check a real event before trusting a condition:
 
 ```bash
-opal event data event list --topic opal.listen.intent.match --limit 1
+opal bus data event list --topic opal.listen.intent.match --limit 1
 ```
 
 ### Voice lab
@@ -1386,13 +1386,13 @@ opal think ask "Introduce yourself as Amy, the ops assistant, in one friendly se
 
 #### 8. Verbally notify me when someone is in my front yard
 
-*look + event + say.* An inference stream republishes its detections to Event; Event routes a person match to Say. There are no zones in this contract, so aim the camera at the yard.
+*look + bus + say.* An inference stream republishes its detections to Bus; Bus routes a person match to Say. There are no zones in this contract, so aim the camera at the yard.
 
 ```bash
 opal look stream start --source rtsp://192.168.1.40:554/stream1 --engine-id yolo --model-id yolo11n
-opal look stream watch str-42 | opal event data event publish --topic yard.detection --source opal-look --data -
-opal event action add --id announce-front-yard --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Heads up. Someone is in the front yard.","--play"]' --stdin none --description "Announce a visitor in the front yard."
-opal event rule add --id front-yard-visitor --topic yard.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["announce-front-yard"]'
+opal look stream watch str-42 | opal bus data event publish --topic yard.detection --source opal-look --data -
+opal bus action add --id announce-front-yard --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Heads up. Someone is in the front yard.","--play"]' --stdin none --description "Announce a visitor in the front yard."
+opal bus rule add --id front-yard-visitor --topic yard.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["announce-front-yard"]'
 ```
 
 #### 9. What does the camera see?
@@ -1406,24 +1406,24 @@ opal look predict image --engine-id yolo --model-id yolo11n --source front.jpg |
 
 #### 10. Package on the porch
 
-*look + event + say.* A package appears on the porch stream; the house says so. This assumes a model with a `package` class.
+*look + bus + say.* A package appears on the porch stream; the house says so. This assumes a model with a `package` class.
 
 ```bash
 opal look stream start --source rtsp://192.168.1.41:554/stream1 --engine-id yolo --model-id yolo11n
-opal look stream watch str-44 | opal event data event publish --topic porch.detection --source opal-look --data -
-opal event action add --id announce-package --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","A package has arrived. Act natural.","--play"]' --stdin none --description "Announce a delivered package."
-opal event rule add --id package-alert --topic porch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"package"}]' --actions '["announce-package"]'
+opal look stream watch str-44 | opal bus data event publish --topic porch.detection --source opal-look --data -
+opal bus action add --id announce-package --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","A package has arrived. Act natural.","--play"]' --stdin none --description "Announce a delivered package."
+opal bus rule add --id package-alert --topic porch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"package"}]' --actions '["announce-package"]'
 ```
 
 #### 11. The porch visitor
 
-*look + event + say.* Someone shows up at the porch: keep a frame and let them know, politely.
+*look + bus + say.* Someone shows up at the porch: keep a frame and let them know, politely.
 
 ```bash
-opal look stream watch str-porch | opal event data event publish --topic porch.detection --source opal-look --data -
-opal event action add --id snapshot-porch --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-porch","--out","/tmp/porch.jpg"]' --stdin none --description "Keep a frame from the porch camera."
-opal event action add --id warn-visitor --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Hello there. You are on camera. Have a lovely day.","--persona-id","vox","--play"]' --stdin none --description "Politely greet a visitor."
-opal event rule add --id porch-visitor-response --topic porch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["snapshot-porch","warn-visitor"]'
+opal look stream watch str-porch | opal bus data event publish --topic porch.detection --source opal-look --data -
+opal bus action add --id snapshot-porch --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-porch","--out","/tmp/porch.jpg"]' --stdin none --description "Keep a frame from the porch camera."
+opal bus action add --id warn-visitor --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Hello there. You are on camera. Have a lovely day.","--persona-id","vox","--play"]' --stdin none --description "Politely greet a visitor."
+opal bus rule add --id porch-visitor-response --topic porch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["snapshot-porch","warn-visitor"]'
 ```
 
 #### 12. Driveway is full
@@ -1437,52 +1437,52 @@ opal look predict image --engine-id yolo --model-id yolo11n --source drive.jpg |
 
 #### 13. The camera went dark
 
-*look + event + say.* A stream fails; you hear about it before the burglars do.
+*look + bus + say.* A stream fails; you hear about it before the burglars do.
 
 ```bash
-opal look stream watch str-front | opal event data event publish --topic front.stream --source opal-look --data -
-opal event action add --id announce-camera-down --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","A camera stream has failed. Please check the cameras.","--play"]' --stdin none --description "Announce a failed camera stream."
-opal event rule add --id camera-down --topic front.stream --conditions '[{"path":"data.status","operator":"eq","value":"failed"}]' --actions '["announce-camera-down"]'
+opal look stream watch str-front | opal bus data event publish --topic front.stream --source opal-look --data -
+opal bus action add --id announce-camera-down --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","A camera stream has failed. Please check the cameras.","--play"]' --stdin none --description "Announce a failed camera stream."
+opal bus rule add --id camera-down --topic front.stream --conditions '[{"path":"data.status","operator":"eq","value":"failed"}]' --actions '["announce-camera-down"]'
 ```
 
 #### 14. Off the couch, Biscuit
 
-*look + event + think + say.* The dog shows up on the couch camera. Think writes a fresh scolding every time, so Biscuit never gets used to it, and delivers it through the `speak` action.
+*look + bus + think + say.* The dog shows up on the couch camera. Think writes a fresh scolding every time, so Biscuit never gets used to it, and delivers it through the `speak` action.
 
 ```bash
-opal look stream watch str-living-room | opal event data event publish --topic couch.detection --source opal-look --data -
-opal event action add --id scold-dog --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A dog named Biscuit just climbed onto the couch. Write one short, firm, funny sentence telling him to get off, then say it aloud with the speak action.","max_steps":4}' --description "Ask Think to scold the dog out loud."
-opal event rule add --id couch-patrol --topic couch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"dog"}]' --actions '["scold-dog"]'
+opal look stream watch str-living-room | opal bus data event publish --topic couch.detection --source opal-look --data -
+opal bus action add --id scold-dog --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A dog named Biscuit just climbed onto the couch. Write one short, firm, funny sentence telling him to get off, then say it aloud with the speak action.","max_steps":4}' --description "Ask Think to scold the dog out loud."
+opal bus rule add --id couch-patrol --topic couch.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"dog"}]' --actions '["scold-dog"]'
 ```
 
 #### 15. The visitor digest
 
-*look + event + think + say.* Republished detections pile up in Event all day; Think summarizes them at night. This reuses the `yard.detection` republisher from recipe 8.
+*look + bus + think + say.* Republished detections pile up in Bus all day; Think summarizes them at night. This reuses the `yard.detection` republisher from recipe 8.
 
 ```bash
-opal event data event list --topic yard.detection --limit 100 | opal think ask "Summarize today's front-yard visitors in two sentences: roughly how many visits and at what times of day." --context - | opal say generate - --play
+opal bus data event list --topic yard.detection --limit 100 | opal think ask "Summarize today's front-yard visitors in two sentences: roughly how many visits and at what times of day." --context - | opal say generate - --play
 ```
 
 #### 16. Say "cheese"
 
-*listen + event + look.* A spoken command snapshots the front camera stream. This needs a running stream, `str-front` here.
+*listen + bus + look.* A spoken command snapshots the front camera stream. This needs a running stream, `str-front` here.
 
 ```bash
 opal listen intent add --name camera.snapshot --description "Capture a frame from the front camera" --phrases '["take a picture","snapshot the front yard","say cheese"]'
-opal event action add --id capture-front --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-front","--out","/tmp/cheese.jpg"]' --stdin none --description "Snapshot the front camera stream to a file."
-opal event rule add --id voice-snapshot --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"camera.snapshot"}]' --actions '["capture-front"]'
+opal bus action add --id capture-front --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-front","--out","/tmp/cheese.jpg"]' --stdin none --description "Snapshot the front camera stream to a file."
+opal bus rule add --id voice-snapshot --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"camera.snapshot"}]' --actions '["capture-front"]'
 ```
 
 #### 17. "Who's at the door?"
 
-*listen + event + think + look + say.* All five services, one question. Listen hears it, Event hands it to Think, Think runs the camera check through a registered action, reads the execution result, and answers with `speak`.
+*listen + bus + think + look + say.* All five services, one question. Listen hears it, Bus hands it to Think, Think runs the camera check through a registered action, reads the execution result, and answers with `speak`.
 
 ```bash
 opal look stream start --source rtsp://192.168.1.40:554/stream1 --engine-id yolo --model-id yolo11n
 opal listen intent add --name door.who --description "Ask who is at the front door" --phrases '["who is at the door","is someone outside","check the front door"]'
-opal event action add --id look-front-door --type http --method POST --url http://127.0.0.1:8082/api/v1/predict --body-mode template --body '{"engine_id":"yolo","model_id":"yolo11n","source":"http://127.0.0.1:8082/api/v1/stream/str-front/snapshot"}' --description "Run detection on the current front-door frame and return the detections." --keywords '["camera","door","look"]'
-opal event action add --id answer-door --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Run the look-front-door action, then use the speak action to say in one sentence who or what is at the front door.","max_steps":6}' --description "Ask Think to check the door and answer aloud."
-opal event rule add --id who-is-there --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"door.who"}]' --actions '["answer-door"]'
+opal bus action add --id look-front-door --type http --method POST --url http://127.0.0.1:8082/api/v1/predict --body-mode template --body '{"engine_id":"yolo","model_id":"yolo11n","source":"http://127.0.0.1:8082/api/v1/stream/str-front/snapshot"}' --description "Run detection on the current front-door frame and return the detections." --keywords '["camera","door","look"]'
+opal bus action add --id answer-door --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Run the look-front-door action, then use the speak action to say in one sentence who or what is at the front door.","max_steps":6}' --description "Ask Think to check the door and answer aloud."
+opal bus rule add --id who-is-there --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"door.who"}]' --actions '["answer-door"]'
 ```
 
 ### The classroom
@@ -1497,12 +1497,12 @@ opal think ask "Tell me one surprising, true fact about octopuses in a single se
 
 #### 19. "Tell me something interesting"
 
-*listen + event + think + say.* The same trick, hands-free.
+*listen + bus + think + say.* The same trick, hands-free.
 
 ```bash
 opal listen intent add --name fact.random --description "Ask for a random fact" --phrases '["tell me something interesting","give me a fun fact","surprise me"]'
-opal event action add --id tell-fact --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Pick one surprising, true fact from science or history and say it aloud in a single sentence with the speak action.","max_steps":3}' --description "Ask Think to speak a random fact."
-opal event rule add --id fact-on-demand --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"fact.random"}]' --actions '["tell-fact"]'
+opal bus action add --id tell-fact --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Pick one surprising, true fact from science or history and say it aloud in a single sentence with the speak action.","max_steps":3}' --description "Ask Think to speak a random fact."
+opal bus rule add --id fact-on-demand --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"fact.random"}]' --actions '["tell-fact"]'
 ```
 
 #### 20. Make up a story about...
@@ -1515,12 +1515,12 @@ opal think ask "Make up a two-minute bedtime story about a lighthouse keeper's c
 
 #### 21. A story about whatever they just asked for
 
-*listen + event + think + say.* Say "tell me a story about dragons" and the transcript carries the subject into Think's prompt.
+*listen + bus + think + say.* Say "tell me a story about dragons" and the transcript carries the subject into Think's prompt.
 
 ```bash
 opal listen intent add --name story.tell --description "Ask for a made-up story" --phrases '["tell me a story about","make up a story about","story time"]'
-opal event action add --id tell-story --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A child asked for a story with these words: {{data.transcript}}. Make up a one-minute story on that subject and tell it aloud with the speak action.","timeout_seconds":300}' --description "Ask Think to tell a story about the requested topic."
-opal event rule add --id story-time --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"story.tell"}]' --actions '["tell-story"]'
+opal bus action add --id tell-story --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A child asked for a story with these words: {{data.transcript}}. Make up a one-minute story on that subject and tell it aloud with the speak action.","timeout_seconds":300}' --description "Ask Think to tell a story about the requested topic."
+opal bus rule add --id story-time --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"story.tell"}]' --actions '["tell-story"]'
 ```
 
 #### 22. Multiplication tables
@@ -1533,13 +1533,13 @@ opal think ask "Recite the 7 times table from 7 times 1 through 7 times 12. One 
 
 #### 23. Timed multiplication tables
 
-*think + say + listen + event.* A drill with a clock. Think asks each question through `speak`. The student answers into the live microphone, Listen publishes the match, and Event forwards the transcript plus the whole event, timestamp included, into the same Think session. Think marks late answers and asks the next question.
+*think + say + listen + bus.* A drill with a clock. Think asks each question through `speak`. The student answers into the live microphone, Listen publishes the match, and Bus forwards the transcript plus the whole event, timestamp included, into the same Think session. Think marks late answers and asks the next question.
 
 ```bash
 opal think session add --title "Timed sevens"
 opal listen intent add --name math.answer --description "A spoken answer to a math question" --phrases '["the answer is","my answer is","is it"]'
-opal event action add --id grade-answer --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"session_id":"ses-sevens","prompt":"The student answered: {{data.transcript}}. The context holds the answer event with its timestamp. If the answer is wrong, or arrived more than five seconds after your last question, count it as a miss. Use the speak action to give the verdict and ask the next question. After ten questions, speak the final score instead.","context":"{{event}}","max_steps":4}' --description "Grade a spoken answer in the timed drill session."
-opal event rule add --id timed-drill --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"math.answer"}]' --actions '["grade-answer"]'
+opal bus action add --id grade-answer --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"session_id":"ses-sevens","prompt":"The student answered: {{data.transcript}}. The context holds the answer event with its timestamp. If the answer is wrong, or arrived more than five seconds after your last question, count it as a miss. Use the speak action to give the verdict and ask the next question. After ten questions, speak the final score instead.","context":"{{event}}","max_steps":4}' --description "Grade a spoken answer in the timed drill session."
+opal bus rule add --id timed-drill --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"math.answer"}]' --actions '["grade-answer"]'
 opal listen recognition start
 opal think chat "Start a timed drill of the 7 times table. Ask the first question aloud with the speak action and remember when you asked it." --session-id ses-sevens
 ```
@@ -1594,37 +1594,37 @@ opal look predict image --engine-id yolo --model-id yolo11n --source worksheet.j
 
 #### 29. Ask Opal anything
 
-*listen + event + think + say.* The classic. A catch-all intent forwards the transcript to Think, which answers out loud.
+*listen + bus + think + say.* The classic. A catch-all intent forwards the transcript to Think, which answers out loud.
 
 ```bash
 opal listen intent add --name assistant.ask --description "A general question for the assistant" --phrases '["i have a question","answer me this","can you tell me"]'
-opal event action add --id ask-think --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Answer the question in this transcript in at most two sentences, and say the answer aloud with the speak action. Transcript: {{data.transcript}}","max_steps":4}' --description "Ask Think to answer a spoken question aloud."
-opal event rule add --id ask-opal --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"assistant.ask"}]' --actions '["ask-think"]'
+opal bus action add --id ask-think --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"Answer the question in this transcript in at most two sentences, and say the answer aloud with the speak action. Transcript: {{data.transcript}}","max_steps":4}' --description "Ask Think to answer a spoken question aloud."
+opal bus rule add --id ask-opal --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"assistant.ask"}]' --actions '["ask-think"]'
 ```
 
 #### 30. Lights, with manners
 
-*listen + event + say.* One rule, two independent actions: the hub switches the lights and the house confirms. The `room` slot fills the URL path.
+*listen + bus + say.* One rule, two independent actions: the hub switches the lights and the house confirms. The `room` slot fills the URL path.
 
 ```bash
-opal event action add --id lights-on --type http --method POST --url 'http://127.0.0.1:8123/api/lights/{{data.slot_values.room}}/on' --body-mode none --description "Turn on the lights in the requested room."
-opal event action add --id confirm-lights --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Lights on in the {{data.slot_values.room}}.","--play"]' --stdin none --description "Confirm the lights aloud."
-opal event rule add --id lights-on-rule --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"lights.turn_on"},{"path":"data.slot_values.room","operator":"exists","value":true}]' --actions '["lights-on","confirm-lights"]'
+opal bus action add --id lights-on --type http --method POST --url 'http://127.0.0.1:8123/api/lights/{{data.slot_values.room}}/on' --body-mode none --description "Turn on the lights in the requested room."
+opal bus action add --id confirm-lights --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Lights on in the {{data.slot_values.room}}.","--play"]' --stdin none --description "Confirm the lights aloud."
+opal bus rule add --id lights-on-rule --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"lights.turn_on"},{"path":"data.slot_values.room","operator":"exists","value":true}]' --actions '["lights-on","confirm-lights"]'
 ```
 
 #### 31. The dinner bell
 
-*listen + event + say.* Say "call everyone for dinner" and let a louder voice do the shouting.
+*listen + bus + say.* Say "call everyone for dinner" and let a louder voice do the shouting.
 
 ```bash
 opal listen intent add --name announce.dinner --description "Announce that dinner is ready" --phrases '["call everyone for dinner","dinner is ready","ring the dinner bell"]'
-opal event action add --id announce-dinner --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Dinner is ready. This is not a suggestion.","--volume","1.5","--play"]' --stdin none --description "Announce dinner loudly."
-opal event rule add --id dinner-bell --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"announce.dinner"}]' --actions '["announce-dinner"]'
+opal bus action add --id announce-dinner --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Dinner is ready. This is not a suggestion.","--volume","1.5","--play"]' --stdin none --description "Announce dinner loudly."
+opal bus rule add --id dinner-bell --topic opal.listen.intent.match --conditions '[{"path":"data.intent_name","operator":"eq","value":"announce.dinner"}]' --actions '["announce-dinner"]'
 ```
 
 #### 32. Morning briefing
 
-*think + event + look + say.* One command. Think checks the porch through the `look-front-door` action from recipe 17 and reports through `speak`.
+*think + bus + look + say.* One command. Think checks the porch through the `look-front-door` action from recipe 17 and reports through `speak`.
 
 ```bash
 opal think ask "Give me a morning briefing. Run the look-front-door action to check the porch, then use the speak action to tell me in two sentences what is out there and wish me a good morning." --max-steps 6
@@ -1652,63 +1652,63 @@ opal look profile activate 2
 
 #### 35. The doorbell
 
-*event + say + look.* Any device that can publish an event becomes a doorbell that announces itself and takes a picture. It reuses `capture-front` from recipe 16.
+*bus + say + look.* Any device that can publish an event becomes a doorbell that announces itself and takes a picture. It reuses `capture-front` from recipe 16.
 
 ```bash
-opal event action add --id announce-doorbell --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Someone is at the {{data.door}} door.","--play"]' --stdin none --description "Announce which doorbell was pressed."
-opal event rule add --id doorbell --topic home.doorbell.pressed --conditions '[]' --actions '["announce-doorbell","capture-front"]'
-opal event data event publish --topic home.doorbell.pressed --data '{"door":"front"}'
+opal bus action add --id announce-doorbell --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Someone is at the {{data.door}} door.","--play"]' --stdin none --description "Announce which doorbell was pressed."
+opal bus rule add --id doorbell --topic home.doorbell.pressed --conditions '[]' --actions '["announce-doorbell","capture-front"]'
+opal bus data event publish --topic home.doorbell.pressed --data '{"door":"front"}'
 ```
 
 #### 36. Welcome home
 
-*look + event + say.* A person appears on the hallway camera; the house says hello.
+*look + bus + say.* A person appears on the hallway camera; the house says hello.
 
 ```bash
-opal look stream watch str-hallway | opal event data event publish --topic hallway.detection --source opal-look --data -
-opal event action add --id welcome-home --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Welcome home. The dog has been told you were gone for years.","--play"]' --stdin none --description "Greet someone arriving home."
-opal event rule add --id greet-arrival --topic hallway.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["welcome-home"]'
+opal look stream watch str-hallway | opal bus data event publish --topic hallway.detection --source opal-look --data -
+opal bus action add --id welcome-home --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Welcome home. The dog has been told you were gone for years.","--play"]' --stdin none --description "Greet someone arriving home."
+opal bus rule add --id greet-arrival --topic hallway.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["welcome-home"]'
 ```
 
 #### 37. Thirsty tomatoes
 
-*event + think + say.* A moisture sensor publishes a reading. Below 20 percent, Think turns the number into a reminder and speaks it.
+*bus + think + say.* A moisture sensor publishes a reading. Below 20 percent, Think turns the number into a reminder and speaks it.
 
 ```bash
-opal event action add --id water-reminder --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A garden sensor reports low soil moisture. The reading is in the context. Use the speak action to give a one-sentence watering reminder that names the bed and the moisture percentage.","context":"{{event}}","max_steps":3}' --description "Ask Think to speak a watering reminder."
-opal event rule add --id thirsty-plants --topic 'garden.*' --conditions '[{"path":"data.moisture_pct","operator":"lt","value":20}]' --actions '["water-reminder"]'
-opal event data event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}'
+opal bus action add --id water-reminder --type http --method POST --url http://127.0.0.1:8083/api/v1/task/ --body-mode template --body '{"prompt":"A garden sensor reports low soil moisture. The reading is in the context. Use the speak action to give a one-sentence watering reminder that names the bed and the moisture percentage.","context":"{{event}}","max_steps":3}' --description "Ask Think to speak a watering reminder."
+opal bus rule add --id thirsty-plants --topic 'garden.*' --conditions '[{"path":"data.moisture_pct","operator":"lt","value":20}]' --actions '["water-reminder"]'
+opal bus data event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}'
 ```
 
 #### 38. Leak alarm
 
-*event + say + look.* A water sensor trips: announce it and grab a frame of the basement for the insurance claim. This needs a running `str-basement` stream.
+*bus + say + look.* A water sensor trips: announce it and grab a frame of the basement for the insurance claim. This needs a running `str-basement` stream.
 
 ```bash
-opal event action add --id announce-leak --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Water detected in the {{data.location}}. This is not the fun kind of indoor pool.","--volume","1.5","--play"]' --stdin none --description "Announce a water leak."
-opal event action add --id snapshot-basement --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-basement","--out","/tmp/leak.jpg"]' --stdin none --description "Snapshot the basement camera to a file."
-opal event rule add --id leak-response --topic home.leak.detected --conditions '[]' --actions '["announce-leak","snapshot-basement"]'
+opal bus action add --id announce-leak --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Water detected in the {{data.location}}. This is not the fun kind of indoor pool.","--volume","1.5","--play"]' --stdin none --description "Announce a water leak."
+opal bus action add --id snapshot-basement --type shell --mode exec --executable /usr/local/bin/opal --args '["look","stream","snapshot","str-basement","--out","/tmp/leak.jpg"]' --stdin none --description "Snapshot the basement camera to a file."
+opal bus rule add --id leak-response --topic home.leak.detected --conditions '[]' --actions '["announce-leak","snapshot-basement"]'
 ```
 
 #### 39. Workshop safety officer
 
-*look + event + say.* A person shows up on the workshop camera and gets reminded about their eyes.
+*look + bus + say.* A person shows up on the workshop camera and gets reminded about their eyes.
 
 ```bash
-opal look stream watch str-workshop | opal event data event publish --topic workshop.detection --source opal-look --data -
-opal event action add --id safety-reminder --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Safety glasses. You only get two eyes, and no, the warranty has expired.","--play"]' --stdin none --description "Remind the woodworker about safety glasses."
-opal event rule add --id saw-safety --topic workshop.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["safety-reminder"]'
+opal look stream watch str-workshop | opal bus data event publish --topic workshop.detection --source opal-look --data -
+opal bus action add --id safety-reminder --type shell --mode exec --executable /usr/local/bin/opal --args '["say","generate","Safety glasses. You only get two eyes, and no, the warranty has expired.","--play"]' --stdin none --description "Remind the woodworker about safety glasses."
+opal bus rule add --id saw-safety --topic workshop.detection --conditions '[{"path":"data.detections[0].class_name","operator":"eq","value":"person"}]' --actions '["safety-reminder"]'
 ```
 
 ### Office and computer
 
 #### 40. The build finished
 
-*event + say.* Any script that can publish an event can talk. The `speak` action reads `data.text`.
+*bus + say.* Any script that can publish an event can talk. The `speak` action reads `data.text`.
 
 ```bash
-opal event rule add --id ci-announcer --topic 'ci.*' --conditions '[{"path":"data.text","operator":"exists","value":true}]' --actions '["speak"]'
-opal event data event publish --topic ci.build.finished --source jenkins --data '{"text":"The build passed. You may now exhale."}'
+opal bus rule add --id ci-announcer --topic 'ci.*' --conditions '[{"path":"data.text","operator":"exists","value":true}]' --actions '["speak"]'
+opal bus data event publish --topic ci.build.finished --source jenkins --data '{"text":"The build passed. You may now exhale."}'
 ```
 
 #### 41. Log triage
@@ -1730,90 +1730,90 @@ opal look predict image --engine-id yolo --model-id yolo11n --source desk.jpg | 
 
 #### 43. Stand-up digest
 
-*event + think + say.* Yesterday's events, in three sentences, before the meeting that should have been an email.
+*bus + think + say.* Yesterday's events, in three sentences, before the meeting that should have been an email.
 
 ```bash
-opal event data event list --from 2026-11-09T00:00:00Z --to 2026-11-10T00:00:00Z --limit 200 | opal think ask "Summarize these events in three short sentences for a team stand-up. Group them by topic." --context - | opal say generate - --play
+opal bus data event list --from 2026-11-09T00:00:00Z --to 2026-11-10T00:00:00Z --limit 200 | opal think ask "Summarize these events in three short sentences for a team stand-up. Group them by topic." --context - | opal say generate - --play
 ```
 
 #### 44. Dock activity review
 
-*look + event + think.* Republish a loading-dock detection stream, then ask for the highlights.
+*look + bus + think.* Republish a loading-dock detection stream, then ask for the highlights.
 
 ```bash
-opal look stream watch str-dock | opal event data event publish --topic dock.detection --source opal-look --data -
-opal event data event list --topic dock.detection --limit 200 | opal think ask "Summarize this loading-dock activity in three sentences: what appeared, when, and anything unusual." --context -
+opal look stream watch str-dock | opal bus data event publish --topic dock.detection --source opal-look --data -
+opal bus data event list --topic dock.detection --limit 200 | opal think ask "Summarize this loading-dock activity in three sentences: what appeared, when, and anything unusual." --context -
 ```
 
 #### 45. Why didn't that work?
 
-*event + think + say.* Hand a failed execution record to Think for a diagnosis.
+*bus + think + say.* Hand a failed execution record to Think for a diagnosis.
 
 ```bash
-opal event data execution list --status failed --limit 5
-opal event data execution show exe-41 | opal think ask "This is a failed action execution record. Explain the most likely cause in one sentence and suggest one fix." --context - | opal say generate - --play
+opal bus data execution list --status failed --limit 5
+opal bus data execution show exe-41 | opal think ask "This is a failed action execution record. Explain the most likely cause in one sentence and suggest one fix." --context - | opal say generate - --play
 ```
 
 ### Fleet operations
 
 #### 46. Readiness roll call
 
-*say + listen + look + think + event.* Five probes, then a spoken all-clear.
+*say + listen + look + think + bus.* Five probes, then a spoken all-clear.
 
 ```bash
 opal say service health    # .ready is true
 opal listen service health
 opal look service health
 opal think service health
-opal event service health
+opal bus service health
 # machine callers should poll GET /api/v1/health/ready instead
 opal say generate "All five services report ready. Suspiciously ready." --play
 ```
 
 #### 47. Back up everything
 
-*say + listen + look + think + event.* A managed recovery snapshot of every service's configuration, with a receipt you can hear.
+*say + listen + look + think + bus.* A managed recovery snapshot of every service's configuration, with a receipt you can hear.
 
 ```bash
 opal say config save
 opal listen config save
 opal look config save
 opal think config save
-opal event config save
+opal bus config save
 opal say generate "All five configurations are snapshotted. You may now break things." --play
 ```
 
 #### 48. Configuration audit
 
-*event + look + think.* Save two configurations to files and ask Think to find loose ends.
+*bus + look + think.* Save two configurations to files and ask Think to find loose ends.
 
 ```bash
-opal event config save --out event-config.yaml
-opal think ask "This is an event service configuration export. List any rule that references an action ID that is not defined, or say there are none." --context @event-config.yaml
+opal bus config save --out event-config.yaml
+opal think ask "This is a bus service configuration export. List any rule that references an action ID that is not defined, or say there are none." --context @event-config.yaml
 opal look config save --out look-config.yaml
 opal think ask "This is a vision service configuration export. List any profile or setting that references an engine or model that is not defined, or say there are none." --context @look-config.yaml
 ```
 
 #### 49. Rehearsal without hardware
 
-*listen + event + say.* Prove the whole chain without a microphone or a camera: Listen matches the text, Event dry-runs the rule, and `speak` is fired by hand.
+*listen + bus + say.* Prove the whole chain without a microphone or a camera: Listen matches the text, Bus dry-runs the rule, and `speak` is fired by hand.
 
 ```bash
 opal listen recognition test-text --text "call everyone for dinner"
-opal event rule test dinner-bell --event '{"topic":"opal.listen.intent.match","data":{"intent_name":"announce.dinner","transcript":"call everyone for dinner"}}'
-opal event action execute speak --event '{"topic":"manual.test","data":{"text":"This is a rehearsal. Dinner is not actually ready."}}' --wait
+opal bus rule test dinner-bell --event '{"topic":"opal.listen.intent.match","data":{"intent_name":"announce.dinner","transcript":"call everyone for dinner"}}'
+opal bus action execute speak --event '{"topic":"manual.test","data":{"text":"This is a rehearsal. Dinner is not actually ready."}}' --wait
 ```
 
 #### 50. Lights out
 
-*say + listen + look + think + event.* A dignified sign-off, a marker in the event history, and five clean stops. Event goes last so it can record the others leaving.
+*say + listen + look + think + bus.* A dignified sign-off, a marker in the event history, and five clean stops. Bus goes last so it can record the others leaving.
 
 ```bash
 opal say generate "All OPAL services are standing down for maintenance. Goodnight." --play
-opal event data event publish --topic ops.fleet.shutdown --source cli --data '{"reason":"scheduled maintenance"}'
+opal bus data event publish --topic ops.fleet.shutdown --source cli --data '{"reason":"scheduled maintenance"}'
 opal look service stop
 opal listen service stop
 opal think service stop
 opal say service stop
-opal event service stop
+opal bus service stop
 ```

@@ -60,7 +60,7 @@ def main():
               str(r.exit_code))
 
     # config setting parent preserved on every service
-    for stem in ("opal_look", "opal_event", "opal_think"):
+    for stem in ("opal_look", "opal_bus", "opal_think"):
         reqs = []
         app = app_for(stem, reqs)
         r = runner.invoke(app, ["config", "setting", "list"])

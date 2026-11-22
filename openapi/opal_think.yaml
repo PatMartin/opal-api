@@ -939,8 +939,8 @@ components:
       - description
       description: Models are discovered from configured provider adapters, not installed or deleted via this REST
         API.
-x-opal-event-integration:
-  source_contract: https://github.com/PatMartin/opal-api/blob/main/openapi/opal_event.yaml
+x-opal-bus-integration:
+  source_contract: https://github.com/PatMartin/opal-api/blob/main/openapi/opal_bus.yaml
   actions_discovery: GET /api/v1/action/
   action_lookup: GET /api/v1/action/{action_id}
   execute: POST /api/v1/action/{action_id}/execute

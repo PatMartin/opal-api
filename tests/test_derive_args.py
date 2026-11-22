@@ -175,8 +175,8 @@ def main():
     en = [o for o in pers.body.flags if o.api_name == "enabled"]
     check(en and en[0].dual, "boolean body prop gets --x/--no-x",
           str([o.flag for o in pers.body.flags]))
-    ev = spec_util.load(os.path.join(ROOT, "openapi", "opal_event.yaml"))
-    ed = D.derive(ev, stem="opal_event")
+    ev = spec_util.load(os.path.join(ROOT, "openapi", "opal_bus.yaml"))
+    ed = D.derive(ev, stem="opal_bus")
     ebound = {f"{bc.command.path}|{bc.command.method}": bc
               for bc in B.bind_all(ed, ev)[0]}
     lim = [o for o in ebound["/api/v1/event/|get"].options

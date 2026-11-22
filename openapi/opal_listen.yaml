@@ -40,7 +40,7 @@ info:
     \    but never published externally; only live microphone (\"mic\") matches are\
     \ actionable. Duplicate live\n    matches inside dedup_window_ms are flagged deduplicated\
     \ and not republished. event_transport selects\n    'http' or 'zmq'; 'both' is\
-    \ rejected (no cross-transport deduplication in OPAL Event).\n\n    Refinement:\
+    \ rejected (no cross-transport deduplication in OPAL Bus).\n\n    Refinement:\
     \ optional second-pass STT refinement (stt_refiner) runs asynchronously on a bounded\n\
     \    worker queue and never blocks capture. On refiner error, refiner_timeout_ms\
     \ timeout or a full\n    queue the draft transcript is used and the result carries\

@@ -335,7 +335,7 @@ def check_module(d, name, quiet=False):
 def main():
     specs = spec_util.module_specs()
     names = {os.path.splitext(os.path.basename(p))[0] for p in specs}
-    expected = {"opal_event", "opal_listen", "opal_look", "opal_say", "opal_think",
+    expected = {"opal_bus", "opal_listen", "opal_look", "opal_say", "opal_think",
                 "opal_look_yolo"}
     check(len(specs) >= len(expected),
           f"recursive discovery finds all published modules ({len(specs)})")
@@ -380,19 +380,19 @@ def main():
         check(bool(bd.get("security")), f"{name} bundle: security scheme present")
 
     # -- negative discovery proofs -------------------------------------------
-    victim = copy.deepcopy(docs["opal_event"])
+    victim = copy.deepcopy(docs["opal_bus"])
     victim["paths"].pop("/api/v1/config/save", None)
     victim["paths"]["/api/v1/backup/import"] = {"post": {"operationId": "opal_backup_import"}}
     found = check_module(victim, "nonconforming-probe", quiet=True)
     check(any("config/save" in m or "backup" in m for m in found),
           "negative discovery: doctored nonconforming module is caught")
 
-    victim_src = copy.deepcopy(sources["opal_event"])
-    mount = docs["opal_event"]["paths"]["/api/v1/config/save"]
+    victim_src = copy.deepcopy(sources["opal_bus"])
+    mount = docs["opal_bus"]["paths"]["/api/v1/config/save"]
     victim_src["paths"]["/api/v1/config/save"] = {
         k: v for k, v in mount.items() if k != "x-opal-cli"}
     bad, src_found = check_source_mounts(
-        victim_src, spec_paths["opal_event"], "nonconforming-source", quiet=True)
+        victim_src, spec_paths["opal_bus"], "nonconforming-source", quiet=True)
     check(bad < len(MOUNTS) and any("config/save" in m for m in src_found),
           "negative discovery: inline copy of a kernel operation fails the source check")
 

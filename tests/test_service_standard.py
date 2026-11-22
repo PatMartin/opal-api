@@ -199,16 +199,16 @@ def main():
         check_resolved(bd, name + " bundle")
 
     # -- negative discovery proofs ------------------------------------------------
-    victim = copy.deepcopy(sources["opal_event"])
+    victim = copy.deepcopy(sources["opal_bus"])
     del victim["paths"]["/api/v1/service/stop"]
-    found = check_source(victim, spec_paths["opal_event"], "nonconforming-missing", quiet=True)
+    found = check_source(victim, spec_paths["opal_bus"], "nonconforming-missing", quiet=True)
     check(any("service/stop" in m or "3 service mounts" in m for m in found),
           "negative discovery: a missing service mount is caught")
 
-    victim2 = copy.deepcopy(sources["opal_event"])
+    victim2 = copy.deepcopy(sources["opal_bus"])
     victim2["paths"]["/api/v1/service/start"]["x-local-override"] = {
         "post": {"group": "service", "command": "start"}}
-    found = check_source(victim2, spec_paths["opal_event"], "nonconforming-copy", quiet=True)
+    found = check_source(victim2, spec_paths["opal_bus"], "nonconforming-copy", quiet=True)
     check(any("bare $ref" in m for m in found),
           "negative discovery: a copied local CLI binding is caught")
 

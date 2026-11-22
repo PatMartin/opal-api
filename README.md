@@ -29,7 +29,7 @@ The current service contracts and kernel are version **2.0.0**. These files desc
 - **Consistent service management:** health, identity, configuration snapshots, settings, profiles, personas, and process lifecycle routes appear across the suite.
 - **Traceable requests:** four correlation headers connect HTTP exchanges and derived events across services.
 - **Explicit concurrency and lifecycle semantics:** configuration changes use strong ETags; asynchronous admissions, terminal results, cancellation, and streaming behavior are documented separately.
-- **Defined action execution boundary:** Think uses Event's registered actions and execution records, with a declared principal that can discover and invoke actions but cannot administer them.
+- **Defined action execution boundary:** Think uses Bus's registered actions and execution records, with a declared principal that can discover and invoke actions but cannot administer them.
 - **Validation for authors and consumers:** structural linting, suite-specific lint rules, standalone bundles, schema fixtures, and contract regression tests run without service processes or model downloads.
 
 ## Services and architecture
@@ -40,11 +40,11 @@ All files below declare OpenAPI **3.1.0** and contract version **2.0.0**.
 
 | Contract | Responsibility | Main resources and operations |
 | --- | --- | --- |
-| [Event](openapi/opal_event.yaml) | Event publication, routing, and registered action execution | Event ingress/history, topics, rules, shell/HTTP/Python actions, execution records, statistics |
+| [Bus](openapi/opal_bus.yaml) | Event publication, routing, and registered action execution | Event ingress/history, topics, rules, shell/HTTP/Python actions, execution records, statistics |
 | [Listen](openapi/opal_listen.yaml) | Wakewords, speech-to-text (STT), intent recognition, and slot extraction | Recognition start/stop/status/stream, text/audio diagnostics, intents and phrases, slots and aliases, regression cases, failed utterances, performance |
 | [Look](openapi/opal_look.yaml) | Visual observation: video-only or inference RTSP streams | Optional engine discovery (YOLO, RF-DETR, RT-DETR, D-FINE adapters), engine-owned models, single-image prediction, engine-local hardware, ephemeral stream sessions with SSE metadata, MJPEG viewing, snapshots, and metrics |
 | [Say](openapi/opal_say.yaml) | Text-to-speech (TTS) over host-installed engines | Engine discovery/configuration, voice registration and validation, completed audio generation, progressive PCM streaming |
-| [Think](openapi/opal_think.yaml) | Bounded reasoning work using configured models and Event actions | Asynchronous tasks, progress/output streams, cancellation, optional conversation sessions, model discovery |
+| [Think](openapi/opal_think.yaml) | Bounded reasoning work using configured models and Bus actions | Asynchronous tasks, progress/output streams, cancellation, optional conversation sessions, model discovery |
 | [Look-YOLO](openapi/engines/opal_look_yolo.yaml) | Standalone YOLO detection engine adapter | Engine discovery/capabilities, models, hardware, prediction, and the shared configuration operations |
 | [Shared kernel](openapi/shared/opal_kernel.yaml) | Common contract building blocks | Parameters, response headers, error responses, schemas, reusable Path Items, and suite extensions |
 
@@ -67,15 +67,15 @@ openapi/engines/opal_look_yolo.yaml
 
 ### How services cooperate
 
-Listen can publish live microphone intent matches. Event routes matching events to registered actions. An HTTP action can submit a task to Think; Think can in turn discover and invoke Event actions through REST.
+Listen can publish live microphone intent matches. Bus routes matching events to registered actions. An HTTP action can submit a task to Think; Think can in turn discover and invoke Bus actions through REST.
 
 ```text
-Listen -- live intent events --> Event -- registered HTTP action --> Think
+Listen -- live intent events --> Bus -- registered HTTP action --> Think
                                      ^                                  |
                                      +-- action discovery/execution ----+
 ```
 
-Event owns the action definitions and execution records. Its `think` principal has `actions:read`, `actions:execute`, and `executions:read` permissions, with configuration write scopes explicitly denied. Action definitions can include a description, keywords, suggested prompts, and a JSON Schema describing `EventInput.data`.
+Bus owns the action definitions and execution records. Its `think` principal has `actions:read`, `actions:execute`, and `executions:read` permissions, with configuration write scopes explicitly denied. Action definitions can include a description, keywords, suggested prompts, and a JSON Schema describing `EventInput.data`.
 
 Several distinctions matter when building integrations:
 
@@ -88,7 +88,7 @@ Several distinctions matter when building integrations:
 
 ```text
 openapi/
-  opal_event.yaml                  Event contract
+  opal_bus.yaml                  Bus contract
   opal_listen.yaml                 Listen contract
   opal_look.yaml                   Look contract
   opal_say.yaml                    Say contract
@@ -100,7 +100,7 @@ tests/
   test_config_standard.py         Suite-wide configuration-interface conformance
   test_lint.py                    Mutates specs to exercise lint rules
   test_event_150.py                Event action schemas, fixtures, and semantics
-  test_think_event.py              Think/Event integration boundary
+  test_think_event.py              Think/Bus integration boundary
   test_look_cli.py                 Look CLI metadata and route parity
   test_listen_150.py               Listen settings concurrency
   test_say_150.py                  Say native JSON settings
@@ -189,7 +189,7 @@ npm run bundle
 The bundle script writes:
 
 ```text
-dist/opal_event.yaml
+dist/opal_bus.yaml
 dist/opal_listen.yaml
 dist/opal_look.yaml
 dist/opal_say.yaml
@@ -351,7 +351,7 @@ All commands run from the repository root. The Node CLIs are installed locally b
 | `npm run test:config` | Configuration-standard conformance on every discovered module spec, plus a negative-discovery proof |
 | `npm run test:lint` | Mutate temporary spec copies and check that selected lint rules report the expected findings |
 | `npm run test:event150` | Event action metadata, JSON Schema fixtures, references, input validation semantics, permissions, and settings |
-| `npm run test:think-event` | Declared Think/Event scopes, integration routes, admission semantics, and execution states |
+| `npm run test:think-event` | Declared Think/Bus scopes, integration routes, admission semantics, and execution states |
 | `npm run test:look-cli` | Look operation CLI mappings and selected operational routes, parameters, and error declarations |
 | `npm run test:listen150` | Listen native JSON settings and concurrency preconditions |
 | `npm run test:say150` | Say native JSON settings |
@@ -392,7 +392,7 @@ The security test also scans `openapi/proposals/*.yaml`, but most validation scr
 ## Documentation and support
 
 - [OPAL CLI Cookbook](docs/COOKBOOK.md): per-service command and REST references, individual workflows, and 50 multi-service recipes. Using those recipes requires the relevant service and CLI implementations.
-- [Shared kernel](openapi/shared/opal_kernel.yaml): reusable definitions plus `x-opal-persona`, `x-opal-authorization`, and `x-opal-event-envelope`.
+- [Shared kernel](openapi/shared/opal_kernel.yaml): reusable definitions plus `x-opal-persona`, `x-opal-authorization`, and `x-opal-bus-envelope`.
 - [Service specifications](openapi/): exact paths, request/response schemas, extensions, and normative behavior.
 - [Documentation prompts](docs/create_cli.txt): source prompts for CLI documentation work.
 - [Validation workflow](.github/workflows/openapi-validate.yml): CI setup and required stages.

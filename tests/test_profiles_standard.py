@@ -39,7 +39,7 @@ import spec_util  # noqa: E402
 
 failures = 0
 
-MODULES = ["opal-event", "opal-listen", "opal-look", "opal-look-yolo",
+MODULES = ["opal-bus", "opal-listen", "opal-look", "opal-look-yolo",
            "opal-say", "opal-think"]
 PROFILE_OPS = [
     ("get",    "/api/v1/profile/",                          "opal_profile_list"),
@@ -332,15 +332,15 @@ def main():
                   f"{name}: compartment '{mod}' is a concrete schema")
 
     # -- negative discovery proof -------------------------------------------
-    victim = copy.deepcopy(docs["opal_event"])
+    victim = copy.deepcopy(docs["opal_bus"])
     victim["paths"].pop("/api/v1/profile/", None)
     victim["components"]["schemas"]["OpalProfile"]["required"] = ["id"]
-    victim["x-opal-profile-namespace"] = {"compartment": "opal-event"}
+    victim["x-opal-profile-namespace"] = {"compartment": "opal-bus"}
     found = check_module(victim, "nonconforming-probe", quiet=True)
     check(any("profile/" in m or "OpalProfile" in m for m in found),
           "negative discovery: doctored nonconforming module is caught")
 
-    event_path = next(p for p in specs if p.endswith("opal_event.yaml"))
+    event_path = next(p for p in specs if p.endswith("opal_bus.yaml"))
     victim_src = yaml.safe_load(open(event_path, encoding="utf-8"))
     victim_src["paths"]["/api/v1/profile/"]["x-local-override"] = {
         "get": {"group": "profile", "command": "list"}}

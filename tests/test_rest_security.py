@@ -67,7 +67,7 @@ def main():
               f"{short}: correlation headers not credentials documented")
 
     # EVENT keeps the stronger scoped model
-    ev = spec_util.load(os.path.join(ROOT, "openapi", "opal_event.yaml"))
+    ev = spec_util.load(os.path.join(ROOT, "openapi", "opal_bus.yaml"))
     ea = ev.get("x-opal-authorization", {})
     check(bool(ea.get("scopes")), "event: scoped authorization model preserved")
     check(bool(ea.get("principals", {}).get("think")),

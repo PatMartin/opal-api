@@ -22,7 +22,7 @@ METHODS = openapi.METHODS
 
 # Step 1 baseline operation counts (paths, operations) per module spec.
 EXPECTED = {
-    "opal_event.yaml": (28, 45),
+    "opal_bus.yaml": (28, 45),
     "opal_listen.yaml": (40, 63),
     "opal_look.yaml": (35, 45),
     "opal_say.yaml": (27, 39),

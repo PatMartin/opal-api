@@ -1,4 +1,4 @@
-"""Contract regression tests for the unified opal_event.yaml (self-describing actions).
+"""Contract regression tests for the unified opal_bus.yaml (self-describing actions).
 
 Verifies the published 3.0.0 spec:
 - all four optional metadata fields are present on each action type;
@@ -17,7 +17,7 @@ from jsonschema.exceptions import ValidationError
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spec_util  # noqa: E402
-SPEC = os.path.join(ROOT, "openapi", "opal_event.yaml")
+SPEC = os.path.join(ROOT, "openapi", "opal_bus.yaml")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "event_150")
 ACTIONS = ("ShellAction", "HttpAction", "PythonAction")
 METADATA_FIELDS = {"description", "input_schema", "keywords", "suggested_prompts"}
