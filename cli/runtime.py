@@ -18,6 +18,11 @@ from typing_extensions import Annotated
 
 import typer
 
+try:
+    from .bind import kebab
+except ImportError:
+    from cli.bind import kebab
+
 TYPE_MAP = {"string": str, "integer": int, "number": float,
             "boolean": bool, "json": str}
 BODY_INPUT_FLAGS = ("--json", "--file")
@@ -62,9 +67,14 @@ def _annotation_for(o):
                      typer.Option(*flags, help=o.description)]
 
 
-def _make_handler(bc, ctx):
+def _make_handler(bc, ctx, group_default=False):
     opts = list(bc.options) + (bc.body.flags if bc.body else [])
-    params = [inspect.Parameter(
+    params = []
+    if group_default:
+        params.append(inspect.Parameter(
+            "context", inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            annotation=typer.Context))
+    params += [inspect.Parameter(
         _pyname(a.cli_name), inspect.Parameter.POSITIONAL_OR_KEYWORD,
         annotation=Annotated[TYPE_MAP.get(a.type, str),
                              typer.Argument(help=a.description)])
@@ -83,13 +93,21 @@ def _make_handler(bc, ctx):
             annotation=Annotated[Optional[str], typer.Option(
                 "--json", help="Full request body as a JSON string.")],
             default=None))
+        for n in (bc.body.complex_props or []):
+            params.append(inspect.Parameter(
+                _pyname(kebab(n)) + "_file",
+                inspect.Parameter.KEYWORD_ONLY,
+                annotation=Annotated[Optional[str], typer.Option(
+                    f"--{kebab(n)}-file",
+                    help=f"JSON file for the '{n}' body property.")],
+                default=None))
     if bc.body and bc.body.mode in ("mixed", "json", "file"):
         freq = bc.body.mode == "file" and bc.body.file_required
         p = inspect.Parameter(
             "body_file", inspect.Parameter.KEYWORD_ONLY,
             annotation=Annotated[str if freq else Optional[str],
                                  typer.Option(
-                                     "--file",
+                                     "--file", "--in",
                                      help="Request body file "
                                           "('-' for stdin).")])
         if not freq:
@@ -98,11 +116,18 @@ def _make_handler(bc, ctx):
     params.append(inspect.Parameter(
         "output", inspect.Parameter.KEYWORD_ONLY,
         annotation=Annotated[Optional[str], typer.Option(
-            "--output", "-o", help="Write response body to a file.")],
+            "--output", "-o", "--out",
+            help="Write response body to a file.")],
         default=None))
 
-    def handler(**kwargs):
-        return dispatch(bc, kwargs, ctx)
+    if group_default:
+        def handler(context, **kwargs):
+            if context.invoked_subcommand is not None:
+                return
+            return dispatch(bc, kwargs, ctx)
+    else:
+        def handler(**kwargs):
+            return dispatch(bc, kwargs, ctx)
     handler.__signature__ = inspect.Signature(params)
     handler.__name__ = _pyname(
         f"{bc.command.method}_{bc.command.operation_id or bc.command.command}")
@@ -142,6 +167,11 @@ def _build_body(bc, kwargs):
             v = kwargs.get(_pyname(o.api_name))
             if v is not None:
                 base[o.api_name] = _coerce(o, v)
+    if body.mode in ("mixed", "json"):
+        for n in body.complex_props:
+            fpath = kwargs.get(_pyname(kebab(n)) + "_file")
+            if fpath is not None:
+                base[n] = json.loads(_read_body_file(fpath).decode())
         if body.mode == "flags" or base:
             return json.dumps(base).encode(), "application/json"
         return None, None
@@ -259,23 +289,49 @@ def default_transport(base_url):
 
 
 def build_app(bound, *, name, token, base_url="http://localhost",
-              transport=None, out=None, err=None):
+              transport=None, out=None, err=None, compat=True):
     """Register every BoundCommand on a Typer app. `bound` is the list
-    returned by bind.bind_all."""
+    returned by bind.bind_all. With compat=True, preserved alias
+    spellings from cli.compat are registered against the same
+    handlers (parse-level aliases; dispatch is unchanged)."""
     app = typer.Typer(name=name, help=f"opal {token} (derived)",
                       no_args_is_help=True)
     ctx = {"transport": transport or default_transport(base_url),
            "out": out or sys.stdout, "err": err or sys.stderr}
     groups = {}
-    for bc in bound:
-        parent = app
-        if bc.command.group:
-            if bc.command.group not in groups:
+
+    def group(path):
+        node = app
+        for i, tok in enumerate(path):
+            key = tuple(path[:i + 1])
+            if key not in groups:
                 g = typer.Typer(no_args_is_help=True)
-                groups[bc.command.group] = g
-                app.add_typer(g, name=bc.command.group)
-            parent = groups[bc.command.group]
+                groups[key] = g
+                node.add_typer(g, name=tok)
+            node = groups[key]
+        return node
+
+    for bc in bound:
+        parent = group([bc.command.group]) if bc.command.group else app
         parent.command(bc.command.command)(_make_handler(bc, ctx))
+    if compat:
+        try:
+            from . import compat as _c
+        except ImportError:
+            from cli import compat as _c
+        for alias, bc in _c.resolve_aliases(bound, token):
+            toks = alias.split()
+            if tuple(toks) in groups:
+                # alias spelling collides with a canonical group:
+                # the target becomes the group's default command
+                groups[tuple(toks)].callback(
+                    invoke_without_command=True)(
+                    _make_handler(bc, ctx, group_default=True))
+                continue
+            parent = group(toks[:-1]) if len(toks) > 1 else app
+            parent.command(toks[-1],
+                           help=f"Alias for '{bc.command.tail}'.")(
+                _make_handler(bc, ctx))
     return app
 
 
