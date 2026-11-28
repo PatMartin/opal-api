@@ -39,7 +39,7 @@ rules:
                 - X-Opal-Causation-Id
 
   opal-standard-error-body:
-    description: 4xx/5xx JSON bodies must be OpalError-shaped (error object) or OpalHealthProbe-shaped (ready/status) on health probes.
+    description: 4xx/5xx JSON bodies must be OpalError-shaped (error object).
     severity: error
     given:
       - $.paths[*][*].responses[?(@property.match(/^[45]/))].content['application/json'].schema
@@ -48,24 +48,14 @@ rules:
       function: schema
       functionOptions:
         schema:
-          anyOf:
-            - type: object
+          type: object
+          required:
+            - properties
+          properties:
+            properties:
+              type: object
               required:
-                - properties
-              properties:
-                properties:
-                  type: object
-                  required:
-                    - error
-            - type: object
-              required:
-                - properties
-              properties:
-                properties:
-                  type: object
-                  required:
-                    - ready
-                    - status
+                - error
 
   opal-zeromq-frame-count:
     description: The shared ZeroMQ wire protocol is exactly two frames (topic + JSON envelope).

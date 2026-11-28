@@ -22,15 +22,15 @@ METHODS = openapi.METHODS
 
 # Step 1 baseline operation counts (paths, operations) per module spec.
 EXPECTED = {
-    "opal_bus.yaml": (28, 45),
-    "opal_listen.yaml": (40, 63),
-    "opal_look.yaml": (35, 45),
-    "opal_say.yaml": (27, 39),
-    "opal_think.yaml": (25, 36),
-    os.path.join("engines", "opal_look_yolo.yaml"): (27, 35),
+    "opal_bus.yaml": (22, 36),
+    "opal_listen.yaml": (34, 54),
+    "opal_look.yaml": (29, 36),
+    "opal_say.yaml": (18, 26),
+    "opal_think.yaml": (19, 27),
+    os.path.join("engines", "opal_look_yolo.yaml"): (23, 28),
 }
-KERNEL_OPS = 28
-KERNEL_ITEMS = 19
+KERNEL_OPS = 19
+KERNEL_ITEMS = 13
 
 
 def check(ok, name, detail=""):
@@ -90,7 +90,7 @@ def main():
                 unresolved.append(r)
         check(not unresolved,
               f"{name}: all internal refs resolve", str(unresolved[:2]))
-    check(total == 263, "total module operations = 263", str(total))
+    check(total == 207, "total module operations = 207", str(total))
 
     # kernel path items resolve: mounted ops appear on every module
     kern = openapi.resolve(spec_util.KERNEL_PATH)
@@ -108,20 +108,22 @@ def main():
         spec = spec_util.load(path)
         per_mod[name] = {(o.get("operationId"), p, m)
                          for p, m, _, o in ops_of(spec)}
-    health = [n for n, s in per_mod.items()
-              if ("opal_health_get", "/api/v1/health/", "get") in s]
-    check(len(health) == 6,
-          "mounted kernel health op resolves on all modules", str(health))
+    settings = [n for n, s in per_mod.items()
+                if ("opal_setting_list", "/api/v1/config/setting/", "get") in s]
+    check(len(settings) == 6,
+          "mounted kernel settings op resolves on all modules",
+          str(settings))
 
-    # inherited parameters survive: PUT /setting/{key} carries If-Match
+    # inherited parameters survive: PUT /config/setting/{key} carries If-Match
     for path in specs:
         spec = spec_util.load(path)
-        item = spec["paths"].get("/api/v1/setting/{key}", {})
+        stem = os.path.basename(path)
+        item = spec["paths"].get("/api/v1/config/setting/{key}", {})
         names = {p.get("name")
                  for p in (item.get("parameters") or [])
                  + ((item.get("put") or {}).get("parameters") or [])}
         check("If-Match" in names,
-              f"{os.path.basename(path)}: inherited If-Match param")
+              f"{stem}: inherited If-Match param")
 
     # zero x-opal-cli dependency: the resolved specs carry no CLI
     # vendor extensions anywhere

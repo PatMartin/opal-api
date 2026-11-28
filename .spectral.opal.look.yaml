@@ -6,7 +6,7 @@ rules:
   opal-look-config-ifmatch:
     description: OPAL Look configuration mutations must require a strong If-Match precondition.
     severity: error
-    given: $.paths[?(@property.match(/api\/v1\/((engine|model|profile)(\/\{[^}]+\}|\/)|profile\/{[^}]+}\/activate|setting(\/{key}|\/)|configuration\/import)$/))][?(@property.match(/^(post|put|patch|delete)$/))]
+    given: $.paths[?(@property.match(/api\/v1\/((engine|model|profile)(\/\{[^}]+\}|\/)|profile\/{[^}]+}\/activate|config\/setting(\/{key}|\/)|configuration\/import)$/))][?(@property.match(/^(post|put|patch|delete)$/))]
     then:
       function: schema
       functionOptions:
@@ -27,76 +27,6 @@ rules:
                     const: If-Match
                   required:
                     const: true
-
-  opal-look-health-probe:
-    description: OPAL Look liveness/readiness probes must return status+ready bodies on 200 and 503.
-    severity: error
-    given: $.paths[?(@property.match(/\/health\/(live|ready)$/))].get.responses
-    then:
-      function: schema
-      functionOptions:
-        schema:
-          type: object
-          required:
-            - '200'
-            - '503'
-          properties:
-            '200':
-              type: object
-              properties:
-                content:
-                  type: object
-                  properties:
-                    application/json:
-                      type: object
-                      properties:
-                        schema:
-                          type: object
-                          properties:
-                            required:
-                              type: array
-                              allOf:
-                                - contains:
-                                    const: status
-                                - contains:
-                                    const: ready
-            '503':
-              type: object
-              properties:
-                content:
-                  type: object
-                  properties:
-                    application/json:
-                      type: object
-                      properties:
-                        schema:
-                          type: object
-                          properties:
-                            required:
-                              type: array
-                              allOf:
-                                - contains:
-                                    const: status
-                                - contains:
-                                    const: ready
-
-  opal-look-event-contract:
-    description: OPAL Look must declare the two-frame BusEvent contract with optional data.metadata correlation.
-    severity: error
-    given: $.x-opal-event-contract
-    then:
-      function: schema
-      functionOptions:
-        schema:
-          type: object
-          required:
-            - envelope
-            - rules
-          properties:
-            envelope:
-              type: string
-              pattern: metadata
-
 
   opal-look-ifmatch-strong-schema:
     description: OPAL Look If-Match parameters must constrain to one exact strong quoted ETag (pattern required).

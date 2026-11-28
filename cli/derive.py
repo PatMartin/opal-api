@@ -4,9 +4,7 @@ Implements docs/cli-migration/rules.md: resource hierarchy from paths,
 semantic action from operationId (HTTP method is a last-resort fallback
 only), no x-opal-cli, no per-service tables.
 
-Grammar: `opal <service> [group] <command>` — `parent` is never derived
-(preserved spellings such as `config setting` are compat-layer aliases,
-not derivation output).
+Grammar: `opal <service> [group] <command>` — `parent` is never derived.
 """
 import re
 from dataclasses import dataclass, field

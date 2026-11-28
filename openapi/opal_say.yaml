@@ -31,9 +31,9 @@ info:
     \ the service assigns one; all response types (including errors, streamed headers, and binary bodies) return\
     \ session ID if known and transaction/request IDs. Never trust these values for access control. Propagate\
     \ them into derived ZeroMQ envelope metadata. All identifiers are opaque 1..128-character printable ASCII\
-    \ tokens with no control/whitespace characters; client-supplied invalid values yield 422.\nStandard health\
-    \ routes: /api/v1/health/, /api/v1/health/live, /api/v1/health/ready. Setting: GET /api/v1/setting/ for the flat map, plus GET, PUT and
-    \ DELETE /api/v1/setting/{key} for individual overrides; configuration snapshots via
+    \ tokens with no control/whitespace characters; client-supplied invalid values yield 422.\nStandard settings\
+    \ routes: GET /api/v1/config/setting/ for the flat map, plus GET, PUT and
+    \ DELETE /api/v1/config/setting/{key} for individual overrides; configuration snapshots via
     \ POST /api/v1/config/save, /config/load and /config/validate. Mutable configuration uses strong ETags and mandatory If-Match with 428\
     \ missing, 412 stale. For bounded configuration catalogs return full arrays (subject to explicit deployment\
     \ caps); growing histories return bounded arrays in stable deterministic order and `limit` caps the returned\
@@ -63,8 +63,6 @@ tags:
     SSML is not supported by version 1 of this contract.
 
     '
-- name: health
-  description: Service readiness and health information. Playback devices are out of scope.
 - name: config
   description: Save, load, validate, and inspect portable module configuration.
 - name: service
@@ -501,11 +499,13 @@ paths:
         2. The selected profile's `shared` values.\n3. The selected profile's `modules.opal-say` compartment\
         \ (its voice_id, speed, volume, output_format, sample_rate and engine_options overrides). The\
         \ selected profile is the active profile when `profile_id` is omitted and an active profile\
-        \ exists, else the explicitly selected `profile_id`.\n4. The `persona_id`'s bound voice, when `persona_id` is present\
-        \ (voice field only).\n5. Fields supplied directly in this request.\n\nRequest-level\
+        \ exists, else the explicitly selected `profile_id`.\n4. Persona-specific behavior the service associates\
+        \ with `persona`, when `persona` is present (persona is a plain string; its\n   interpretation is\
+        \ service-defined).\n5. Fields supplied directly in this request.\n\nRequest-level\
         \ `engine_options` are shallow-merged over profile-level\n`engine_options`; request keys win. Other\
         \ request fields directly replace their\ncorresponding profile defaults.\n\nVoice and engine selection:\n\
-        \n* A request-level `voice_id` overrides the `persona_id` voice; the persona voice\n  overrides the profile voice.\n* An unknown or disabled `persona_id` is rejected with `422 Unprocessable Entity`.\n* The resolved voice normally determines\
+        \n* A request-level `voice_id` overrides any persona-derived or profile voice.\n* The service may reject\
+        \ a `persona` value it does not support with `422 Unprocessable Entity`.\n* The resolved voice normally determines\
         \ the engine.\n* `engine_id` is an optional advanced override. The service MUST reject an\n  override\
         \ that cannot use the resolved voice rather than silently substituting\n  another voice.\n* If no voice\
         \ can be resolved from either the request or a profile, generation\n  fails with `409 Conflict`.\n\n\
@@ -532,12 +532,13 @@ paths:
                   text: Hello from the default profile voice.
               persona-selected-voice:
                 summary: >-
-                  Persona supplies a different voice. Persona "amy" binds
-                  en-gb-alan-low; naming the persona overrides the active
+                  Persona supplies a different voice. The service associates
+                  persona "amy" with en-gb-alan-low; naming the persona
+                  applies that persona-specific behavior above the active
                   profile's voice for this request.
                 value:
                   text: Hello from Amy.
-                  persona_id: amy
+                  persona: amy
               explicit-voice-overrides:
                 summary: >-
                   Explicit voice_id wins. Even with persona "amy" selected, the
@@ -545,7 +546,7 @@ paths:
                   the profile.
                 value:
                   text: Hello in Ryan's voice.
-                  persona_id: amy
+                  persona: amy
                   voice_id: en-us-ryan-high
       responses:
         '401':
@@ -674,9 +675,9 @@ paths:
     - $ref: './shared/opal_kernel.yaml#/components/parameters/OpalTransactionIdParameter'
     - $ref: './shared/opal_kernel.yaml#/components/parameters/OpalRequestIdParameter'
     - $ref: './shared/opal_kernel.yaml#/components/parameters/OpalCausationIdParameter'
-  /api/v1/setting/:
+  /api/v1/config/setting/:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/settings_collection'
-  /api/v1/setting/{key}:
+  /api/v1/config/setting/{key}:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/settings_key'
   /api/v1/config/save:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/config_save'
@@ -684,12 +685,6 @@ paths:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/config_load'
   /api/v1/config/validate:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/config_validate'
-  /api/v1/health/:
-    $ref: './shared/opal_kernel.yaml#/components/pathItems/health'
-  /api/v1/health/live:
-    $ref: './shared/opal_kernel.yaml#/components/pathItems/health_live'
-  /api/v1/health/ready:
-    $ref: './shared/opal_kernel.yaml#/components/pathItems/health_ready'
   /api/v1/service/start:
     $ref: './shared/opal_kernel.yaml#/components/pathItems/service_start'
   /api/v1/service/stop:
@@ -711,17 +706,6 @@ components:
         maxLength: 200
         pattern: ^[A-Za-z0-9][A-Za-z0-9._-]*$
       example: en-us-lessac-medium
-    PersonaId:
-      name: persona_id
-      in: path
-      required: true
-      description: Globally unique OPAL persona identifier.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 200
-        pattern: ^[A-Za-z0-9][A-Za-z0-9._-]*$
-      example: amy
   headers:
     AudioFormat:
       description: Logical output format returned in the response body.
@@ -1085,26 +1069,22 @@ components:
           - type: 'null'
           description: Request-level voice override. Takes precedence over the profile voice.
           example: en-us-lessac-medium
-        persona_id:
+        persona:
           anyOf:
-          - $ref: './shared/opal_kernel.yaml#/components/schemas/OpalPersonaRef'
+          - $ref: './shared/opal_kernel.yaml#/components/schemas/OpalPersona'
           - type: 'null'
-          description: 'Named persona supplying a default voice. An explicit `voice_id` in this
+          description: 'Persona selector passed as a plain string. The service applies any
 
-            request takes precedence over the persona voice; the persona voice takes
+            persona-specific behavior it defines for the value — for example a preferred
 
-            precedence over profile-supplied voice. An unknown or disabled persona is
+            voice — below explicit request fields and above profile-supplied values.
 
-            rejected with `422 Unprocessable Entity`.
+            The service may reject a persona value it does not support with
+
+            `422 Unprocessable Entity`.
 
             '
           example: amy
-        persona:
-          anyOf:
-          - $ref: './shared/opal_kernel.yaml#/components/schemas/OpalPersonaRef'
-          - type: 'null'
-          deprecated: true
-          description: Deprecated alias of `persona_id`.
         engine_id:
           anyOf:
           - type: string
@@ -1219,11 +1199,6 @@ components:
           default: null
         engine_options:
           $ref: '#/components/schemas/EngineOptions'
-    OpalPersonaRead:
-      # Snapshot resources.personas rows are validated against this kernel
-      # schema; it is referenced here (rather than by a path) so it remains
-      # part of the bundled contract.
-      $ref: './shared/opal_kernel.yaml#/components/schemas/OpalPersonaRead'
 x-opal-context-standard:
   version: '2.0.0'
   headers:
@@ -1234,7 +1209,7 @@ x-opal-context-standard:
     default_limit: 100
     max_limit: 500
   concurrency:
-    setting_and_config_mutations: strong-etag-if-match-required
+    settings_and_config_mutations: strong-etag-if-match-required
     missing_status: 428
     stale_status: 412
   streaming: Include HTTP context headers before bytes; after headers are sent, failures are represented by
@@ -1251,13 +1226,6 @@ x-opal-profile-namespace:
     schemas that validate it. Profile defaults migrated from the v2 flat
     fields voice_id, speed, volume, output_format, sample_rate,
     engine_options; see docs/PROFILE_MIGRATION.md.
-x-opal-health-details:
-  version: '1.0'
-  description: >-
-    Module-defined members of OpalHealthReport.details. Say declares no
-    health-specific diagnostics today; `details` may still carry
-    implementation-defined members that consumers must treat as optional.
-  members: {}
 x-opal-snapshot:
   version: '1.0'
   module: opal-say
@@ -1265,7 +1233,6 @@ x-opal-snapshot:
   - '1.0.0'
   resources:
   - profiles
-  - personas
   - voices
   - engines
   description: >-
@@ -1274,4 +1241,4 @@ x-opal-snapshot:
     `OpalConfigSnapshot` envelope and the declared `module` identity and resource
     sections; wrong-module, unsupported-version, and unknown-section snapshots are
     rejected. Snapshots carry persistent desired configuration only:
-    profiles, personas, voices, engines; never runtime history, sessions, streams, binaries, or secrets.
+    profiles, voices, engines; never runtime history, sessions, streams, binaries, or secrets.

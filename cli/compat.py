@@ -7,47 +7,29 @@ Aliases never change dispatch, bindings, or serialization — they are
 parse-level conveniences in reusable CLI code, not OpenAPI metadata
 and not per-operation dispatch maps.
 
-Universal aliases apply to every service identically; service-scoped
-aliases preserve documented per-service spellings. Plural group
-aliases ('engines' -> 'engine') are generated universally for every
-registered group.
+All alias layers are currently empty: the CLI surface is the derived
+canonical vocabulary only. Entries can be re-added here if a future
+review approves new compatibility obligations.
 """
 
 # full-tail aliases identical on every service (kernel-level names)
-UNIVERSAL_TAIL_ALIASES = {
-    "service health": "health show",   # approved canonical spelling
-    "info health": "health show",      # stale docs/index spelling
-}
+UNIVERSAL_TAIL_ALIASES = {}
 
-# group-path aliases: "config setting list" -> "setting list" etc.
-UNIVERSAL_GROUP_ALIASES = {
-    "config setting": "setting",
-}
+# group-path aliases: "config setting list" -> "config-setting list" etc.
+UNIVERSAL_GROUP_ALIASES = {}
 
 # documented per-service spellings preserved as aliases
-SERVICE_TAIL_ALIASES = {
-    "say": {
-        "generate": "generate speech",
-        "stream": "generate stream-speech",
-        "stream-incremental": "generate-stream speech-incremental",
-    },
-    "think": {
-        "ask": "task add",
-        "chat": "task add",
-    },
-}
+SERVICE_TAIL_ALIASES = {}
 
 # baseline within-group command alias: `task create` -> `task add`
-SERVICE_COMMAND_ALIASES = {
-    "think": {"task": {"create": "add"}},
-}
+SERVICE_COMMAND_ALIASES = {}
 
 # universal input-flag aliases: baseline used --in/--out for local
 # file conveniences
-INPUT_FLAG_ALIASES = {"--file": ["--in"], "--output": ["--out"]}
+INPUT_FLAG_ALIASES = {}
 
 # every group also answers to its plural ('engines list' on yolo)
-PLURAL_GROUP_ALIASES = True
+PLURAL_GROUP_ALIASES = False
 
 
 def plural(name):

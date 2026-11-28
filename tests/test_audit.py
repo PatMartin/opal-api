@@ -58,12 +58,12 @@ def main():
               f"{stem}: derivation deterministic")
         for c in dv.commands:
             if c.operation_id and c.operation_id.startswith("opal_") \
-                    and c.path in ("/api/v1/health/", "/api/v1/setting/",
+                    and c.path in ("/api/v1/config/setting/",
                                    "/api/v1/config/save",
                                    "/api/v1/service/log"):
                 kernel_tails.setdefault(
                     (c.path, c.method, c.operation_id), set()).add(c.tail)
-    check(total == 263, "all 263 module operations derive",
+    check(total == 207, "all 207 module operations derive",
           str(total))
     bad = {k: v for k, v in kernel_tails.items() if len(v) > 1}
     check(not bad, "kernel-mounted ops derive identically everywhere",
@@ -108,8 +108,7 @@ def main():
         bound = B.bind_all(dv, spec)[0]
         aliases = compat.resolve_aliases(bound, dv.token)
         canonical = {bc.command.tail for bc in bound}
-        check(all(a not in canonical for a, _ in aliases),
-              f"{stem}: aliases never shadow canonical tails")
+        check(not aliases, f"{stem}: no compat aliases registered")
 
     # 5. runtime app builds for every service ----------------------------
     runner = CliRunner()

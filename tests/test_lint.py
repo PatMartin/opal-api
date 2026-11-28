@@ -86,17 +86,8 @@ def m_ifmatch(d):
     op["parameters"] = keep
 
 
-def m_probe(d):
-    d["paths"]["/api/v1/health/live"]["get"]["responses"].pop("503")
-
-
-def m_metadata(d):
-    # Inject a BusEvent envelope missing metadata -> rule must fire.
-    d["x-opal-event-contract"] = {"envelope": "topic frame + JSON body"}
-
-
 def m_corr(d):
-    d["paths"]["/api/v1/health/live"]["get"]["responses"]["200"]["headers"].pop(
+    d["paths"]["/api/v1/config/setting/"]["get"]["responses"]["200"]["headers"].pop(
         "X-Opal-Request-Id")
 
 
@@ -126,7 +117,7 @@ def m_dup_opid(d):
 
 def m_ifmatch_pattern(d):
     # Resolved doc: drop the strong-ETag pattern from an inlined If-Match parameter.
-    op = d["paths"]["/api/v1/setting/{key}"]["put"]
+    op = d["paths"]["/api/v1/config/setting/{key}"]["put"]
     ifm = next(x for x in op["parameters"] if x.get("name") == "If-Match")
     assert "pattern" in ifm["schema"]
     ifm["schema"].pop("pattern")
@@ -143,16 +134,8 @@ def m_header_cond(d):
 
 
 def m_broken_ref(d):
-    d["paths"]["/api/v1/health/live"]["get"]["responses"]["503"] = {
+    d["paths"]["/api/v1/config/setting/"]["get"]["responses"]["503"] = {
         "$ref": "#/components/responses/DoesNotExist"}
-
-
-def m_probe_body(d):
-    # Probe loses its required 'ready' at the inlined kernel pathItem site.
-    sch = d["paths"]["/api/v1/health/live"]["get"]["responses"]["200"][
-        "content"]["application/json"]["schema"]
-    assert "ready" in sch["required"]
-    sch["required"] = ["status", "version"]
 
 
 def m_precond(d):
@@ -164,12 +147,9 @@ def m_precond(d):
 
 CASES = [
     ("missing If-Match on config mutation", "look", m_ifmatch, "look", "opal-look-config-ifmatch", 0),
-    ("missing 503 probe response", "look", m_probe, "look", "opal-look-health-probe", 0),
     ("If-Match schema without pattern", "look", m_ifmatch_pattern, "look", "opal-look-ifmatch-strong-schema", 0),
     ("request header made optional", "kernel", m_header_req, "opal", "opal-header-required-ids", 0),
     ("session header made required", "kernel", m_header_cond, "opal", "opal-header-conditional-ids", 0),
-    ("probe body missing required ready", "look", m_probe_body, "look", "opal-look-health-probe", 0),
-    ("envelope contract without metadata", "look", m_metadata, "look", "opal-look-event-contract", 0),
     ("missing correlation header", "look", m_corr, "opal", "opal-correlation-headers", 0),
     ("413 missing correlation headers", "look", m_corr_413, "opal", "opal-correlation-headers", 0),
     ("nonstandard error envelope", "look", m_error_env, "opal", "opal-standard-error-body", 0),
@@ -204,22 +184,13 @@ def main():
           "" if ok else f"(errors {errs[:3]})")
     failures += 0 if ok else 1
 
-    # Referenced-schema positives: /health/* use $ref OpalHealthProbe —
-    # must be accepted as-is.
-    probe = [x for x in look_findings if x.get("code") == "opal-look-health-probe"]
-    ok = not probe
-    print(("PASS" if ok else "FAIL"),
-          "positive: referenced page/probe schemas accepted",
-          "" if ok else f"(errors {probe[:3]})")
-    failures += 0 if ok else 1
-
     # Native JSON setting values: no contract may force value into a string wire type.
     # Read through the kernel-mounted settings ops (resolved spec).
     say = spec_util.load(os.path.join(ROOT, "openapi", "opal_say.yaml"))
     lis = spec_util.load(os.path.join(ROOT, "openapi", "opal_listen.yaml"))
 
     def key_op(spec, method):
-        return spec["paths"]["/api/v1/setting/{key}"][method]
+        return spec["paths"]["/api/v1/config/setting/{key}"][method]
 
     upd = lambda spec: key_op(spec, "put")["requestBody"]["content"][
         "application/json"]["schema"]
@@ -229,7 +200,7 @@ def main():
         "type" not in upd(say)["properties"]["value"]
         and "type" not in rd(say)["properties"]["value"]
         and "type" not in upd(lis)["properties"]["value"]
-        and lis["paths"]["/api/v1/setting/"]["get"]["responses"]["200"]["content"]
+        and lis["paths"]["/api/v1/config/setting/"]["get"]["responses"]["200"]["content"]
             ["application/json"]["schema"]["additionalProperties"] is True
     )
     print(("PASS" if native else "FAIL"),

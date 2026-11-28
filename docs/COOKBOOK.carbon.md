@@ -4,7 +4,7 @@
 
 This cookbook is a practical field guide to the unified `opal` [Typer](https://typer.tiangolo.com/) command-line interface implied by the OpenAPI 3.1 contracts in [`openapi/`](../openapi/), the standalone YOLO inference adapter in [`openapi/engines/opal_look_yolo.yaml`](../openapi/engines/opal_look_yolo.yaml), and the shared contract kernel in [`openapi/shared/opal_kernel.yaml`](../openapi/shared/opal_kernel.yaml).
 
-> **Contract-first note:** This repository defines and validates the HTTP and event contracts (`v5.0.0`); it does not ship a running daemon or an `opal` binary. Every command in this book maps directly to a public REST operation in those specifications, with a thin layer of documented client-side ergonomics (`--play`, `--wait`, `--out`, `-`, and `@file`). Every fenced code block renders with a one-click copy button in GitHub, VS Code, and Markdown viewers.
+> **Contract-first note:** This repository defines and validates the HTTP and event contracts (`v0.6.0`); it does not ship a running daemon or an `opal` binary. Every command in this book maps directly to a public REST operation in those specifications, with a thin layer of documented client-side ergonomics (`-` and `@file` body input, `--file`/`--output` for import/export). Every fenced code block renders with a one-click copy button in GitHub, VS Code, and Markdown viewers.
 
 ---
 
@@ -33,7 +33,7 @@ This cookbook is a practical field guide to the unified `opal` [Typer](https://t
       - [2. Ask an AI a question — and hear the answer](#recipe-2)
       - [3. Launch bashtop by voice command](#recipe-3)
       - [4. Shutdown your computer by voice](#recipe-4)
-      - [5. Setting up a persona across the suite](#recipe-5)
+      - [5. Using a persona across the suite](#recipe-5)
       - [6. Full-duplex voice assistant](#recipe-6)
       - [7. One portable profile across Say and Listen](#recipe-7)
       - [8. Streaming LLM tokens into incremental TTS](#recipe-8)
@@ -89,7 +89,7 @@ This cookbook is a practical field guide to the unified `opal` [Typer](https://t
 
 ## Introduction
 
-OPAL decomposes an intelligent local assistant into **five independent HTTP microservices** plus pluggable inference adapters. Rather than bundling speech-to-text, computer vision, LLM reasoning, text-to-speech, and shell execution into one privileged monolith, OPAL gives each faculty its own process, configuration snapshot, health report, and security boundary.
+OPAL decomposes an intelligent local assistant into **five independent HTTP microservices** plus pluggable inference adapters. Rather than bundling speech-to-text, computer vision, LLM reasoning, text-to-speech, and shell execution into one privileged monolith, OPAL gives each faculty its own process, configuration snapshot, and security boundary.
 
 ### The Five Faculties (Plus an Engine Adapter)
 
@@ -98,7 +98,7 @@ OPAL decomposes an intelligent local assistant into **five independent HTTP micr
 | `opal listen` | [`openapi/opal_listen.yaml`](../openapi/opal_listen.yaml) | `localhost:8000` | **Hearing.** Wakewords, speech-to-text (with optional async second-pass refinement), intent classification, slot/alias extraction, failed-utterance triage, and NLU regression tests. Optionally publishes live microphone matches. |
 | `opal look` | [`openapi/opal_look.yaml`](../openapi/opal_look.yaml) | `127.0.0.1:8082` | **Sight.** Ephemeral RTSP streams (plain video works with zero AI engines installed), optional discoverable detection engines (YOLO, RF-DETR, RT-DETR, D-FINE), engine-owned models, single-image prediction, SSE metadata/detections, MJPEG viewing, and JPEG snapshots. |
 | `opal look-yolo` | [`openapi/engines/opal_look_yolo.yaml`](../openapi/engines/opal_look_yolo.yaml) | `127.0.0.1:8086` | **Detection Adapter.** Standalone Ultralytics YOLO adapter owning local model weights, GPU/CPU discovery, and frame/image inference behind Look. |
-| `opal think` | [`openapi/opal_think.yaml`](../openapi/opal_think.yaml) | `127.0.0.1:8083` * | **Reasoning.** Model-neutral asynchronous tasks and optional multi-turn sessions. Never runs arbitrary shell/Python/HTTP directly; instead discovers and invokes permitted actions registered in Bus. Hosts the authoritative persona registry. |
+| `opal think` | [`openapi/opal_think.yaml`](../openapi/opal_think.yaml) | `127.0.0.1:8083` * | **Reasoning.** Model-neutral asynchronous tasks and optional multi-turn sessions. Never runs arbitrary shell/Python/HTTP directly; instead discovers and invokes permitted actions registered in Bus. |
 | `opal say` | [`openapi/opal_say.yaml`](../openapi/opal_say.yaml) | `127.0.0.1:8081` * | **Voice.** Text-to-speech over host-installed engines (such as Piper or Kokoro). Returns completed WAV/PCM bytes or progressive/incremental raw `s16le` mono PCM streams. Never downloads models and never plays audio on hardware itself. |
 | `opal bus` | [`openapi/opal_bus.yaml`](../openapi/opal_bus.yaml) | `127.0.0.1:8080` | **Nervous System.** HTTP and ZeroMQ event ingress, bounded history, stateless topic/condition rules, registered `shell` / `http` / `python` actions with optional JSON Schema input validation, and execution audit records. |
 
@@ -110,7 +110,7 @@ Every module mounts shared Path Items and schemas from [`openapi/shared/opal_ker
 
 1. **Singular `/api/v1` routes:** Collection endpoints end with a trailing slash (`/api/v1/voice/`, `/api/v1/task/`, `/api/v1/stream/`); item endpoints do not (`/api/v1/voice/{voice_id}`).
 2. **End-to-end correlation:** Every request and response (including errors, binary audio headers, and SSE preambles) propagates `X-Opal-Session-Id`, `X-Opal-Transaction-Id`, `X-Opal-Request-Id`, and `X-Opal-Causation-Id`. Correlation IDs are trace context only — never credentials.
-3. **Optimistic concurrency on configuration:** Portable configuration reads return a strong quoted `ETag`. Mutations (`POST /profile/`, `PUT /setting/{key}`, `POST /config/load`, intent/voice/rule/action edits) require `If-Match` — missing yields `428 Precondition Required`, stale yields `412 Precondition Failed`. Runtime data deletions (events, sessions, failed utterances) are exempt by design.
+3. **Optimistic concurrency on configuration:** Portable configuration reads return a strong quoted `ETag`. Mutations (`POST /profile/`, `PUT /config/setting/{key}`, `POST /config/load`, intent/voice/rule/action edits) require `If-Match` — missing yields `428 Precondition Required`, stale yields `412 Precondition Failed`. Runtime data deletions (events, sessions, failed utterances) are exempt by design.
 4. **Admission vs. completion:** Synchronous creation returns `201 Created` + `Location`. Asynchronous work (`POST /event/`, `POST /action/{id}/execute`, `POST /task/`, `POST /stream/`) returns `202 Accepted` (honoring `Idempotency-Key`) and transitions through the shared lifecycle vocabulary: `queued -> running -> completed | failed | cancelled | timed_out` (plus `dropped` on Bus when input validation or queue bounds reject a rule dispatch).
 5. **Portable configuration snapshots:** Every module exposes `config save`, `config load`, and `config validate`, capturing persistent desired configuration while excluding secrets, runtime inventory, binaries, and history.
 6. **Least-privilege tool boundary:** Think authenticates to Bus as the `think` principal with `actions:read`, `actions:execute`, and `executions:read` scopes, while `actions:write`, `rules:write`, and `settings:write` are explicitly denied.
@@ -120,12 +120,12 @@ Every module mounts shared Path Items and schemas from [`openapi/shared/opal_ker
 Profiles and personas solve orthogonal problems and compose predictably:
 
 - **Profiles (`opal <svc> profile ...`)** change *how services behave by default* (e.g., `"night-mode"` or `"studio"`). A v3 portable profile envelope contains a `shared` object plus module-namespaced compartments under `modules.<module-id>` (`modules.opal-say`, `modules.opal-listen`, etc.). Each service applies `shared` and its own compartment while preserving foreign compartments verbatim so a single YAML file can travel across the fleet.
-- **Personas (`opal <svc> persona ...`)** change *who is speaking or reasoning* (e.g., `amy` or `vox`). OPAL Think is the authoritative persona registry; other services either keep standalone local persona records or resolve and cache them from Think's `owner_url`.
+- **Personas (`--persona NAME`)** change *who is speaking or reasoning* (e.g., `amy` or `vox`). A persona is simply a string passed on a request — there is no persona registry or record structure in the contract. Each service interprets the name and applies whatever persona-specific behavior it defines (a preferred voice in Say, a character in Think).
 
 When a request omits a setting, every service resolves each field independently in strict precedence order:
 
 ```text
-explicit request field  >  persona binding  >  active profile's modules.<svc>  >  active profile's shared  >  service default
+explicit request field  >  persona  >  active profile's modules.<svc>  >  active profile's shared  >  service default
 ```
 
 ### CLI Conventions and Ergonomics
@@ -136,15 +136,12 @@ Commands derive deterministically from each REST operation's path and `operation
 opal <service> [parent] [group] <command> [ARGS] [OPTIONS]
 ```
 
-- **Canonical verbs:** Resource lifecycles use `list`, `add`, `show`, `update`, and `remove`. Operational endpoints keep explicit verbs (`start`, `stop`, `watch`, `watch-video`, `snapshot`, `predict`, `generate`, `stream`, `publish`, `execute`, `test`, `promote`, `run`, `activate`, `save`, `load`, `validate`).
+- **Canonical verbs:** Resource lifecycles use `list`, `add`, `show`, `update`, and `remove`. Operational endpoints keep explicit verbs (`start`, `stop`, `watch`, `watch-video`, `snapshot`, `predict`, `generate`, `stream`, `publish`, `execute`, `test`, `activate`, `save`, `load`, `validate`).
 - **Auto `If-Match`:** When you omit `--if-match` on a configuration mutation, the CLI fetches the current strong `ETag` first and sends the header automatically. Pass `--if-match '"rev"'` explicitly when scripting CAS loops.
 - **Client-side flags:**
-  - `--out FILE` writes binary audio/JPEG/MJPEG or exported snapshots (`yaml`/`json` by extension) to disk.
-  - `--in FILE`, `--shared FILE`, and `--module FILE` parse local `.yaml`/`.json` files on the client and submit structured JSON in the request body.
-  - `--play` routes audio bytes returned by `opal say` to the local host's default audio output device (playback is intentionally outside the Say HTTP contract).
-  - `--wait` polls a `202 Accepted` task or execution until it reaches a terminal status.
+  - `--output FILE` writes binary audio/JPEG/MJPEG or exported snapshots (`yaml`/`json` by extension) to disk.
+  - `--file FILE` parses local `.yaml`/`.json` files on the client and submits structured JSON in the request body.
   - `-` reads a positional argument or option payload from `stdin`; `@path` reads text or JSON from a local file.
-  - `opal think ask` and `opal think chat` are built-in aliases for `opal think task add` that wait for completion and print the plain `answer` text so you can pipe reasoning straight into `opal say` or `opal listen`.
 
 ---
 
@@ -153,42 +150,35 @@ opal <service> [parent] [group] <command> [ARGS] [OPTIONS]
 ```text
 opal
 ├── say                       voice: host-installed TTS engines, voices, audio streams
-│   ├── generate              <text> → completed WAV or headerless s16le PCM
-│   ├── stream                <text> → progressive raw s16le mono PCM stream
-│   ├── stream-incremental    <ndjson> → sentence-buffered PCM from streaming text chunks
-│   ├── engine                list | show | update | validate
+│   ├── generate              speech | stream-speech  (--text → WAV / s16le PCM)
+│   ├── generate-stream       speech-incremental
 │   ├── voice                 list | add | show | update | remove | validate | test
 │   ├── profile               list | add | show | update | remove | activate
-│   ├── persona               list | add | show | update | remove | validate
-│   ├── config
-│   │   ├── save              [--out FILE]
-│   │   ├── load              [--in FILE]
-│   │   ├── validate          [--in FILE]
-│   │   └── setting           list | show | set | remove
-│   ├── info                  health
-│   └── service               start | stop | log
+│   │   ├── config
+│   │   ├── save              [--output FILE]
+│   │   ├── load              [--file FILE]
+│   │   ├── validate          [--file FILE]
+│   │   ├── config-setting    list | show | set | remove
+│   │   └── service               start | stop | log
 │
 ├── listen                    hearing: wakewords, STT, intents, slots, NLU QA
 │   ├── wakeword              list | add | show | update | remove
 │   ├── intent                list | add | show | update | remove
-│   ├── phrase                list | add | remove
+│   ├── intent-phrase         list | add | remove
 │   ├── slot                  list | add | show | update | remove
 │   ├── slot-value            list | add | remove
-│   ├── slot-alias            list | add | remove
+│   ├── slot-value-alias      list | add | remove
 │   ├── recognition           test-text | test-audio | start | stop | status | stream
 │   ├── data
-│   │   └── failed-utterance  list | add | show | update | remove | promote
-│   ├── regression            list | add | show | update | remove | run
+│   ├── failed-utterance      list | add | show | update | remove
 │   ├── performance           last | summary | history
 │   ├── profile               list | add | show | update | remove | activate
-│   ├── persona               list | add | show | update | remove | validate
-│   ├── config
-│   │   ├── save              [--out FILE]
-│   │   ├── load              [--in FILE]
-│   │   ├── validate          [--in FILE]
-│   │   └── setting           list | show | set | remove
-│   ├── info                  health
-│   └── service               start | stop | log
+│   │   ├── config
+│   │   ├── save              [--output FILE]
+│   │   ├── load              [--file FILE]
+│   │   ├── validate          [--file FILE]
+│   │   ├── config-setting    list | show | set | remove
+│   │   └── service               start | stop | log
 │
 ├── look                      sight: optional engines, models, predict, RTSP streams
 │   ├── engine                list | show | discover | capabilities | update
@@ -197,41 +187,34 @@ opal
 │   ├── predict               image
 │   ├── stream                start | list | show | stop | watch | watch-video | snapshot | metrics
 │   ├── profile               list | add | show | update | remove | activate
-│   ├── persona               list | add | show | update | remove | validate
-│   ├── config
-│   │   ├── save              [--out FILE]
-│   │   ├── load              [--in FILE]
-│   │   ├── validate          [--in FILE]
-│   │   └── setting           list | show | set | remove
-│   ├── info                  health
-│   └── service               start | stop | log
+│   │   ├── config
+│   │   ├── save              [--output FILE]
+│   │   ├── load              [--file FILE]
+│   │   ├── validate          [--file FILE]
+│   │   ├── config-setting    list | show | set | remove
+│   │   └── service               start | stop | log
 │
 ├── look-yolo                 standalone Ultralytics YOLO engine adapter (optional direct CLI)
 │   ├── predict               [frame]
-│   ├── engines               list | discover | show | capabilities
-│   ├── models                list | show | load | unload
+│   ├── engine                list | discover | show | capabilities
+│   ├── model                 list | show | load | unload
 │   ├── hardware              list | show
 │   ├── profile               list | add | show | update | remove | activate
-│   ├── persona               list | add | show | update | remove | validate
-│   ├── config                save | load | validate | setting (list | show | set | remove)
-│   ├── info                  health
-│   └── service               start | stop | log
+│   │   ├── config                save | load | validate
+│   │   ├── config-setting        list | show | set | remove
+│   │   └── service               start | stop | log
 │
 ├── think                     reasoning: bounded LLM tasks, sessions, models
-│   ├── ask                   alias of `task add` (waits, prints answer text)
-│   ├── chat                  alias of `task add` bound to `--session-id`
 │   ├── task                  list | add | show | watch | cancel
 │   ├── session               list | add | show | remove
 │   ├── model                 list | show
 │   ├── profile               list | add | show | update | remove | activate
-│   ├── persona               list | add | show | update | remove | validate
-│   ├── config
-│   │   ├── save              [--out FILE]
-│   │   ├── load              [--in FILE]
-│   │   ├── validate          [--in FILE]
-│   │   └── setting           list | show | set | remove
-│   ├── info                  health
-│   └── service               start | stop | log
+│   │   ├── config
+│   │   ├── save              [--output FILE]
+│   │   ├── load              [--file FILE]
+│   │   ├── validate          [--file FILE]
+│   │   ├── config-setting    list | show | set | remove
+│   │   └── service               start | stop | log
 │
 └── bus                       nervous system: pub/sub ingress, rules, actions, audit
     ├── data
@@ -241,17 +224,14 @@ opal
     ├── rule                  list | add | show | update | remove | test
     ├── action                list | add | show | update | remove | execute
     ├── profile               list | add | show | update | remove | activate
-    ├── persona               list | add | show | update | remove | validate
-    ├── config
-    │   ├── save              [--out FILE]
-    │   ├── load              [--in FILE]
-    │   ├── validate          [--in FILE]
-    │   └── setting           list | show | set | remove
-    ├── info                  health
-    └── service               start | stop | log
+        ├── config
+    │   ├── save              [--output FILE]
+    │   ├── load              [--file FILE]
+    │   └── validate          [--file FILE]
+        ├── config-setting      list | show | set | remove
+        └── service               start | stop | log
 ```
 
-*(The Kubernetes/systemd probes `GET /api/v1/health/live` and `GET /api/v1/health/ready` derive the machine commands `health live`/`health ready`; human and script callers use `opal <svc> service health`.)*
 
 ---
 
@@ -278,7 +258,7 @@ OPAL separates **event publication** (asynchronous, best-effort notifications on
   └─────────┬──────────┘        │  (*) Look has NO native bus    └─────────┬──────────┘
             │ delegates         │      publisher in MVP Plus;              │ POST /api/v1/event/
             ▼ inference         │      pipe `look stream watch`            │ topic: vision.<cam>
-  ┌────────────────────┐        │      into `bus data event publish`     │        porch.detection
+  ┌────────────────────┐        │      into `bus event publish`     │        porch.detection
   │  opal-look-yolo    │        │                                          │        yard.detection
   │    (port 8086)     │        ▼                                          ▼
   └────────────────────┘   ┌──────────────────────────────────────────────────────────┐
@@ -296,10 +276,10 @@ OPAL separates **event publication** (asynchronous, best-effort notifications on
                            │    (port 8083)     │   │     opal-say       │ │ Host Plugins │
                            └──────┬──────▲──────┘   │    (port 8081)     │ └──────────────┘
                                   │      │          └─────────┬──────────┘
-         `think` principal (REST) │      │Persona             │ WAV / s16le PCM bytes
-         • GET  /api/v1/action/   │      │owner sync          ▼ (`--play` on client/host)
-         • POST /action/{id}/exec │      │GET /persona/{id} ┌────────────────────┐
-         • GET  /execution/{id}   └──────┴─────────────────▶│     SPEAKERS       │
+         `think` principal (REST) │      │                     │ WAV / s16le PCM bytes
+         • GET  /api/v1/action/   │      │                     ▼ 
+         • POST /action/{id}/exec │      │                   ┌────────────────────┐
+         • GET  /execution/{id}   └─────────────────────▶│     SPEAKERS       │
          (bounded causation depth prevents feedback loops)  └────────────────────┘
 ```
 
@@ -312,8 +292,7 @@ OPAL separates **event publication** (asynchronous, best-effort notifications on
 | **Look -> Watcher / Bus** | `GET /api/v1/stream/{id}/events` (`text/event-stream`) -> optional pipe to `vision.*` / `porch.detection` | **SSE shape fixed** (`frame`, `detection`, `status`, `heartbeat`, `terminal`); **bus topic caller-chosen**. | Per-stream SSE supports bounded replay via `Last-Event-ID` (`409` if stale). Disconnecting a watcher leaves the stream running. |
 | **Bus -> Think** | Registered `http` action `POST http://127.0.0.1:8083/api/v1/task/` | **Standard HTTP action** (`body_mode: template`). | `202 Accepted` records task admission; Bus tracks HTTP status in `Execution`, while Think owns the `Task` lifecycle. |
 | **Think -> Bus** | `GET /action/`, `POST /action/{id}/execute`, `GET /execution/{id}` | **Normative integration** (`x-opal-authorization.principals.think`). | Think validates arguments against `Action.input_schema`, polls `Execution` until terminal, and propagates `X-Opal-Causation-Id` to block runaway loops. |
-| **Think / Bus -> Say** | CLI `speak` shell action (`opal say generate ... --play`) or direct `POST /api/v1/generate[/stream[/incremental]]` | **Standard REST / Shell action.** | Say returns raw PCM or WAV audio bytes (`200 OK`) with `X-Opal-Sample-Rate`; a host client (`--play`, `aplay`, `ffplay`) performs physical playback. |
-| **Any Service -> Think** | `GET {owner_url}/api/v1/persona/{persona_id}` | **Normative persona ownership** (`x-opal-persona`). | Consumers cache owner personas with their strong `ETag` (`origin: owner`) and revalidate on use. |
+| **Think / Bus -> Say** | CLI `speak` shell action (`opal say generate speech ...`) or direct `POST /api/v1/generate[/stream[/incremental]]` | **Standard REST / Shell action.** | Say returns raw PCM or WAV audio bytes (`200 OK`) with `X-Opal-Sample-Rate`; a host client (`aplay`, `ffplay`) performs physical playback. |
 
 ---
 
@@ -321,7 +300,7 @@ OPAL separates **event publication** (asynchronous, best-effort notifications on
 
 ### Single-Service One-Liners
 
-Each section below stays strictly inside **one** OPAL service and walks through **24 progressive one-liners** that build upon one another — from booting the daemon and discovering host capabilities to configuring resources, running workloads, tuning profiles/personas, and snapshotting state.
+Each section below stays strictly inside **one** OPAL service and walks through **24 progressive one-liners** that build upon one another — from booting the daemon and discovering host capabilities to configuring resources, running workloads, tuning profiles, and snapshotting state.
 
 ---
 
@@ -337,10 +316,10 @@ Each section below stays strictly inside **one** OPAL service and walks through 
 opal say service start
 ```
 
-**2. Check the unified health report to confirm Say is live and ready.**
+**2. Confirm Say is up by tailing its service log.**
 
 ```bash
-opal say service health
+opal say service log --lines 5
 ```
 
 **3. List the host-installed TTS engines Say discovered at startup.**
@@ -400,61 +379,61 @@ opal say voice validate en-us-lessac-medium
 **12. Audition `en-gb-alan-low` with a classic phonetic pangram on your speakers.**
 
 ```bash
-opal say voice test en-gb-alan-low --text "Sphinx of black quartz, judge my vow." --play
+opal say voice test en-gb-alan-low --text "Sphinx of black quartz, judge my vow."
 ```
 
 **13. Synthesize and play an immediate announcement using the default voice.**
 
 ```bash
-opal say generate "The coffee machine has reached operating temperature." --play
+opal say generate speech --text "The coffee machine has reached operating temperature."
 ```
 
 **14. Render a completed WAV container to disk for reuse in alerts or tests.**
 
 ```bash
-opal say generate "Welcome to the lab. Please do not feed the rack servers." --voice-id en-us-lessac-medium --output-format wav --out welcome.wav
+opal say generate speech --text "Welcome to the lab. Please do not feed the rack servers." --voice-id en-us-lessac-medium --output-format wav --output welcome.wav
 ```
 
 **15. Dial down speaking rate and linear gain for a late-night verification code.**
 
 ```bash
-opal say generate "Your one-time code is eight, four, two, nine." --voice-id en-gb-alan-low --speed 0.8 --volume 0.35 --play
+opal say generate speech --text "Your one-time code is eight, four, two, nine." --voice-id en-gb-alan-low --speed 0.8 --volume 0.35
 ```
 
 **16. Pass engine-specific synthesis parameters through `--engine-options`.**
 
 ```bash
-opal say generate "Testing custom phoneme timing." --voice-id en-us-lessac-medium --engine-options '{"noise_scale":0.5,"length_scale":1.1}' --play
+opal say generate speech --text "Testing custom phoneme timing." --voice-id en-us-lessac-medium --engine-options '{"noise_scale":0.5,"length_scale":1.1}'
 ```
 
 **17. Export headerless 16 kHz `s16le` mono PCM bytes for a VoIP or wakeword pipeline.**
 
 ```bash
-opal say generate "Please hold while we locate a human." --output-format pcm --sample-rate 16000 --out hold-16k.pcm
+opal say generate speech --text "Please hold while we locate a human." --output-format pcm --sample-rate 16000 --output hold-16k.pcm
 ```
 
 **18. Progressively stream a long text file so playback starts before synthesis finishes.**
 
 ```bash
-opal say stream @chapter-one.txt --voice-id en-gb-alan-low --play
+opal say generate stream-speech --text @chapter-one.txt --voice-id en-gb-alan-low
 ```
 
 **19. Stream speech from incremental NDJSON text chunks (`/api/v1/generate/stream/incremental`).**
 
 ```bash
-opal say stream-incremental @live-utterance.ndjson --play
+opal say generate-stream speech-incremental --file live-utterance.ndjson
 ```
 
-**20. Bind a named `vox` persona to the British narrator voice.**
+**20. Speak as the named `vox` persona — the string is the whole contract.**
 
 ```bash
-opal say persona add --persona-id vox --name "Vox" --description "Dry British house narrator" --voice-id en-gb-alan-low
+opal say generate speech --text "Good evening. All systems are nominal." --persona vox
 ```
 
-**21. Validate the persona's voice binding and speak in character.**
+**21. Stream the same persona's narration progressively.**
 
 ```bash
-opal say persona validate vox && opal say generate "Good evening. All systems are nominal." --persona-id vox --play
+opal say generate stream-speech --text "The evening report follows in real time." --persona vox
 ```
 
 **22. Load and activate a `bedtime` profile whose `modules.opal-say` compartment lowers volume and speed.**
@@ -466,13 +445,13 @@ opal say profile add --name "Bedtime" --description "Quiet after-hours defaults"
 **23. Raise the maximum accepted input length via a runtime setting override.**
 
 ```bash
-opal say config setting set --name max_text_length --value 8192
+opal say config-setting set max_text_length --value 8192
 ```
 
 **24. Save a portable YAML configuration snapshot and inspect the last 20 log lines.**
 
 ```bash
-opal say config save --out say-snapshot.yaml && opal say service log --lines 20
+opal say config save --output say-snapshot.yaml && opal say service log --lines 20
 ```
 
 ---
@@ -489,10 +468,10 @@ opal say config save --out say-snapshot.yaml && opal say service log --lines 20
 opal listen service start
 ```
 
-**2. Inspect service health and discover host microphones under `.details.audio_devices`.**
+**2. Tail the service log for capture-pipeline and device errors.**
 
 ```bash
-opal listen service health
+opal listen service log --lines 5
 ```
 
 **3. Register the `"hey opal"` wakeword with an `0.85` confidence floor.**
@@ -522,13 +501,13 @@ opal listen intent add --name app.launch --description "Open a named desktop pro
 **7. Add an idiomatic training phrase to `lights.turn_on` as people invent new phrasing.**
 
 ```bash
-opal listen phrase add int-lights-on --phrase "flip the switch in the {room}"
+opal listen intent-phrase add int-lights-on --phrase "flip the switch in the {room}"
 ```
 
 **8. List every training phrase currently attached to `lights.turn_on`.**
 
 ```bash
-opal listen phrase list int-lights-on
+opal listen intent-phrase list int-lights-on
 ```
 
 **9. Create a `room` slot to extract target locations from utterances.**
@@ -546,7 +525,7 @@ opal listen slot-value add slt-room --value kitchen
 **11. Teach the `kitchen` slot value a colloquial spoken alias (`"the galley"`).**
 
 ```bash
-opal listen slot-alias add slt-room val-kitchen --alias "the galley"
+opal listen slot-value-alias add slt-room val-kitchen --alias "the galley"
 ```
 
 **12. Dry-run text through intent and slot extraction without polluting history (`--no-save-log`).**
@@ -564,13 +543,13 @@ opal listen recognition test-audio samples/galley-lights.wav --require-wakeword
 **14. Enable external intent-match event publication over HTTP (`opal.listen.intent.match`).**
 
 ```bash
-opal listen config setting set --name event_publication_enabled --value true
+opal listen config-setting set event_publication_enabled --value true
 ```
 
 **15. Configure a 2.5-second deduplication window so repeated matches do not double-fire.**
 
 ```bash
-opal listen config setting set --name dedup_window_ms --value 2500
+opal listen config-setting set dedup_window_ms --value 2500
 ```
 
 **16. Start the live microphone capture and recognition pipeline.**
@@ -594,19 +573,19 @@ opal listen recognition stream --debug
 **19. List the ten most recent unrecognized utterances awaiting human review.**
 
 ```bash
-opal listen data failed-utterance list --no-reviewed --limit 10
+opal listen failed-utterance list --no-reviewed --limit 10
 ```
 
 **20. Tag a failed utterance with its intended target and mark it reviewed.**
 
 ```bash
-opal listen data failed-utterance update fu-07 --expected-intent lights.turn_on --notes "Kettle boiling in background" --reviewed
+opal listen failed-utterance update fu-07 --expected-intent lights.turn_on --notes "Kettle boiling in background" --reviewed
 ```
 
 **21. Promote that failed utterance into both a live training phrase and a regression test in one call.**
 
 ```bash
-opal listen data failed-utterance promote fu-07 --intent-id int-lights-on --create-regression
+opal listen failed-utterance promote fu-07 --intent-id int-lights-on --create-regression
 ```
 
 **22. Add an explicit regression test that asserts both the matched intent and extracted slot map.**
@@ -624,7 +603,7 @@ opal listen regression run --enabled-only
 **24. Inspect aggregate STT/refiner/NLU latency percentiles and export a portable snapshot.**
 
 ```bash
-opal listen performance summary --limit 50 && opal listen config save --out listen-snapshot.yaml
+opal listen performance summary --limit 50 && opal listen config save --output listen-snapshot.yaml
 ```
 
 ---
@@ -641,10 +620,10 @@ opal listen performance summary --limit 50 && opal listen config save --out list
 opal look service start
 ```
 
-**2. Check service readiness (note: Look reports healthy even with zero AI engines installed).**
+**2. Confirm Look is up by tailing its service log.**
 
 ```bash
-opal look service health
+opal look service log --lines 5
 ```
 
 **3. Scan the host for installed detection engine adapters (YOLO, RF-DETR, RT-DETR, D-FINE).**
@@ -734,19 +713,19 @@ opal look stream show str-porch
 **17. Grab an unannotated JPEG snapshot of the latest decoded frame.**
 
 ```bash
-opal look stream snapshot str-porch --no-annotated --out porch-clean.jpg
+opal look stream snapshot str-porch --no-annotated --output porch-clean.jpg
 ```
 
 **18. Grab an annotated JPEG snapshot with rendered detection boxes and labels.**
 
 ```bash
-opal look stream snapshot str-porch --annotated --out porch-annotated.jpg
+opal look stream snapshot str-porch --annotated --output porch-annotated.jpg
 ```
 
 **19. Capture the live annotated MJPEG video feed to a local file or viewer.**
 
 ```bash
-opal look stream watch-video str-porch --annotated --out porch-feed.mjpeg
+opal look stream watch-video str-porch --annotated --output porch-feed.mjpeg
 ```
 
 **20. Stream live typed JSON events (`frame`, `detection`, `status`, `terminal`) over SSE.**
@@ -776,7 +755,7 @@ opal look stream stop str-porch && opal look model unload yolo11n --engine-id yo
 **24. Validate and save Look's portable configuration snapshot.**
 
 ```bash
-opal look config validate && opal look config save --out look-snapshot.yaml
+opal look config validate && opal look config save --output look-snapshot.yaml
 ```
 
 ---
@@ -785,7 +764,7 @@ opal look config validate && opal look config save --out look-snapshot.yaml
 
 ### opal think
 
-*24 progressive one-liners for model discovery, guarded tasks, SSE progress watching, multi-turn sessions, and authoritative personas.*
+*24 progressive one-liners for model discovery, guarded tasks, SSE progress watching, multi-turn sessions, and named personas.*
 
 **1. Start the OPAL Think reasoning service.**
 
@@ -793,10 +772,10 @@ opal look config validate && opal look config save --out look-snapshot.yaml
 opal think service start
 ```
 
-**2. Check health, model availability, and active task counts.**
+**2. Confirm Think is up by tailing its service log.**
 
 ```bash
-opal think service health
+opal think service log --lines 5
 ```
 
 **3. List all models discovered from configured provider adapters.**
@@ -814,37 +793,37 @@ opal think model show ollama:llama3.2
 **5. Configure `ollama:llama3.2` as Think's default model.**
 
 ```bash
-opal think config setting set --name models.default_id --value '"ollama:llama3.2"'
+opal think config-setting set models.default_id --value '"ollama:llama3.2"'
 ```
 
 **6. Point Think at OPAL Bus so tasks can discover and execute registered actions.**
 
 ```bash
-opal think config setting set --name event.base_url --value '"http://127.0.0.1:8080"'
+opal think config-setting set event.base_url --value '"http://127.0.0.1:8080"'
 ```
 
 **7. Ask a stateless one-shot question and print the completed answer text.**
 
 ```bash
-opal think ask "Explain HTTP 428 Precondition Required in one crisp sentence."
+opal think task add --prompt "Explain HTTP 428 Precondition Required in one crisp sentence."
 ```
 
 **8. Override the model for a single code-heavy question.**
 
 ```bash
-opal think ask "Give one Python regex that matches dotted lowercase topic names." --model-id ollama:qwen2.5-coder:7b
+opal think task add --prompt "Give one Python regex that matches dotted lowercase topic names." --model-id ollama:qwen2.5-coder:7b
 ```
 
 **9. Pass untrusted structured telemetry via `--context` so data stays separated from instructions.**
 
 ```bash
-opal think ask "Which sensor reading is physically implausible, and why?" --context '{"greenhouse_c":[21.2,21.5,142.8,21.4]}'
+opal think task add --prompt "Which sensor reading is physically implausible, and why?"
 ```
 
 **10. Enqueue a bounded asynchronous task (`202 Accepted`) with step, timeout, and idempotency guards.**
 
 ```bash
-opal think task add "Audit active Bus actions and summarize what physical devices this host can touch." --max-steps 6 --timeout-seconds 90 --idempotency-key audit-2026-11-18
+opal think task add --prompt "Audit active Bus actions and summarize what physical devices this host can touch." --max-steps 6 --timeout-seconds 90 --idempotency-key audit-2026-11-18
 ```
 
 **11. Watch live step summaries and incremental token output over SSE.**
@@ -862,7 +841,7 @@ opal think task show tsk-audit-01
 **13. Attach caller-only benchmark tracking metadata (persisted on the task, never sent to the model).**
 
 ```bash
-opal think task add "Compute 37 * 43." --metadata '{"evalset":"arith-smoke","case_id":"mul-037"}' --wait
+opal think task add --prompt "Compute 37 * 43."
 ```
 
 **14. Request cancellation of an in-flight task that is taking too long.**
@@ -877,34 +856,34 @@ opal think task cancel tsk-runaway-99
 opal think task list --status failed --limit 10
 ```
 
-**16. Register `amy` in Think — the OPAL suite's authoritative persona registry.**
+**16. Run a task as the named `amy` persona — the string is the whole contract.**
 
 ```bash
-opal think persona add --persona-id amy --name "Amy" --description "Calm, concise systems engineer" --voice-id en-gb-alan-low
+opal think task add --prompt "Introduce yourself in one calm, concise sentence." --persona amy
 ```
 
-**17. Validate Think's local model/instruction bindings for persona `amy`.**
+**17. Send a second task under the same persona name.**
 
 ```bash
-opal think persona validate amy
+opal think task add --prompt "Summarize the overnight build results in one sentence." --persona amy
 ```
 
-**18. Open an explicit multi-turn conversation session bound to persona `amy`.**
+**18. Open an explicit multi-turn conversation session defaulting to persona `amy`.**
 
 ```bash
-opal think session add --title "Home lab power budget" --persona-id amy
+opal think session add --title "Home lab power budget" --persona amy
 ```
 
 **19. Send the opening turn in that session (`chat` serializes turns per session).**
 
 ```bash
-opal think chat "I have a 65W mini-PC running five Python services and one RTSP stream. Where will CPU spike first?" --session-id ses-power
+opal think task add --prompt "I have a 65W mini-PC running five Python services and one RTSP stream. Where will CPU spike first?" --session-id ses-power
 ```
 
 **20. Ask a follow-up question that relies on the session's prior turn.**
 
 ```bash
-opal think chat "What if I move YOLO inference onto an external Coral or CUDA box?" --session-id ses-power
+opal think task add --prompt "What if I move YOLO inference onto an external Coral or CUDA box?" --session-id ses-power
 ```
 
 **21. List every retained task belonging to `ses-power`.**
@@ -922,13 +901,13 @@ opal think session remove ses-power
 **23. Cap concurrent active tasks and default step budgets across the service.**
 
 ```bash
-opal think config setting set --name task.max_concurrent --value 3 && opal think config setting set --name task.default_max_steps --value 8
+opal think config-setting set task.max_concurrent --value 3 && opal think config-setting set task.default_max_steps --value 8
 ```
 
 **24. Save Think's portable configuration snapshot to disk.**
 
 ```bash
-opal think config save --out think-snapshot.yaml
+opal think config save --output think-snapshot.yaml
 ```
 
 ---
@@ -945,40 +924,40 @@ opal think config save --out think-snapshot.yaml
 opal bus service start
 ```
 
-**2. Inspect service health and read event/execution counters under `.details.stats`.**
+**2. Confirm Bus is up by tailing its service log.**
 
 ```bash
-opal bus service health
+opal bus service log --lines 5
 ```
 
 **3. Publish a doorbell event (`202 Accepted` returns a `PublishReceipt`).**
 
 ```bash
-opal bus data event publish --topic home.doorbell.pressed --source front-button --data '{"door":"front"}'
+opal bus event publish --topic home.doorbell.pressed --source front-button --data '{"door":"front"}'
 ```
 
 **4. Publish a retry-safe sensor reading using `--idempotency-key`.**
 
 ```bash
-opal bus data event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}' --idempotency-key soil-20261118T0800Z
+opal bus event publish --topic garden.soil.moisture --source greenhouse-pi --data '{"bed":"tomatoes","moisture_pct":14.2}' --idempotency-key soil-20261118T0800Z
 ```
 
 **5. List every topic observed by Bus's internal store.**
 
 ```bash
-opal bus data topic list
+opal bus topic list
 ```
 
 **6. Query the five most recent moisture events within a time window.**
 
 ```bash
-opal bus data event list --topic garden.soil.moisture --from 2026-11-18T00:00:00Z --limit 5
+opal bus event list --topic garden.soil.moisture --from 2026-11-18T00:00:00Z --limit 5
 ```
 
 **7. Show the full normalized envelope of one stored event by ID.**
 
 ```bash
-opal bus data event show 7fe5d3fa-d326-41fd-9cce-5d76b69a6174
+opal bus event show 7fe5d3fa-d326-41fd-9cce-5d76b69a6174
 ```
 
 **8. Register an `exec`-mode shell action (argv-only, no shell interpolation) with an `input_schema` contract.**
@@ -1032,31 +1011,31 @@ opal bus rule add --id dry-beds-rule --topic 'garden.*' --conditions '[{"path":"
 **16. Dry-run `dry-beds-rule` against a synthetic payload without executing any actions.**
 
 ```bash
-opal bus rule test dry-beds-rule --event '{"topic":"garden.soil.moisture","data":{"bed":"tomatoes","moisture_pct":14.2}}'
+opal bus rule test dry-beds-rule
 ```
 
 **17. Manually execute `ring-chime` for a fire drill and wait for the terminal `Execution` record.**
 
 ```bash
-opal bus action execute ring-chime --event '{"topic":"manual.drill","data":{"door":"front"}}' --wait
+opal bus action execute ring-chime
 ```
 
 **18. List the ten most recent completed action executions.**
 
 ```bash
-opal bus data execution list --status completed --limit 10
+opal bus execution list --status completed --limit 10
 ```
 
 **19. Audit executions dropped before launch due to `input_schema` violations or worker queue saturation.**
 
 ```bash
-opal bus data execution list --status dropped --limit 10
+opal bus execution list --status dropped --limit 10
 ```
 
 **20. Inspect `exit_code`, `duration_ms`, `stdout`, and `stderr` for a single execution.**
 
 ```bash
-opal bus data execution show exe-901
+opal bus execution show exe-901
 ```
 
 **21. Temporarily mute a rule during irrigation maintenance without deleting it.**
@@ -1074,13 +1053,13 @@ opal bus action update notify-ops --timeout-seconds 5
 **23. Lower the maximum accepted wire event size to 256 KiB.**
 
 ```bash
-opal bus config setting set --name max_event_bytes --value 262144
+opal bus config-setting set max_event_bytes --value 262144 --if-match $ETAG
 ```
 
 **24. Save Bus's configuration snapshot to a file and clear test events from the history log.**
 
 ```bash
-opal bus config save --out event-snapshot.yaml && opal bus data event clear
+opal bus config save --output event-snapshot.yaml && opal bus event clear
 ```
 
 ---
@@ -1099,15 +1078,15 @@ Set up three small pieces of shared wiring once so every combined recipe below s
 
 1. **Connect Think to Bus** so reasoning tasks can discover and execute registered actions.
 2. **Turn on Listen's live event publisher** so microphone matches land on `opal.listen.intent.match` (diagnostic `test-text` and `test-audio` calls remain strictly local).
-3. **Register a reusable `speak` action in Bus.** Because OPAL Say returns audio bytes and never touches hardware speakers itself, a Bus `shell` action running `opal say generate ... --play` on the speaker host lets both Bus rules and Think tasks speak aloud safely with schema-validated input.
+3. **Register a reusable `speak` action in Bus.** Because OPAL Say returns audio bytes and never touches hardware speakers itself, a Bus `shell` action running `opal say generate speech ...` on the speaker host lets both Bus rules and Think tasks speak aloud safely with schema-validated input.
 
 ```bash
 # 1. Point Think at Bus's REST endpoint
-opal think config setting set --name event.base_url --value '"http://127.0.0.1:8080"'
+opal think config-setting set event.base_url --value '"http://127.0.0.1:8080"'
 
 # 2. Enable live microphone intent publication from Listen to Bus
-opal listen config setting set --name event_publication_enabled --value true
-opal listen config setting set --name event_transport --value '"http"'
+opal listen config-setting set event_publication_enabled --value true
+opal listen config-setting set event_transport --value '"http"'
 
 # 3. Register a schema-guarded `speak` action that both Bus rules and Think tasks can call
 opal bus action add \
@@ -1115,7 +1094,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","{{data.text}}","--play"]' \
+  --args '["say","generate","speech","--text","{{data.text}}"]' \
   --stdin none \
   --timeout-seconds 30 \
   --description "Synthesize data.text via OPAL Say and play it on the host's default speaker." \
@@ -1124,7 +1103,7 @@ opal bus action add \
   --input-schema '{"type":"object","properties":{"text":{"type":"string","minLength":1}},"required":["text"]}'
 ```
 
-> **Tip on event payload shapes:** Listen's topic `opal.listen.intent.match` is fixed by contract; the examples below inspect `data.intent_name`, `data.transcript`, and `data.slot_values.<slot>`. Look's SSE `detection` frames carry `event_type`, `detections[0].class_name`, and `detections[0].confidence`. Always verify a live sample with `opal bus data event list --limit 1` when wiring production rules.
+> **Tip on event payload shapes:** Listen's topic `opal.listen.intent.match` is fixed by contract; the examples below inspect `data.intent_name`, `data.transcript`, and `data.slot_values.<slot>`. Look's SSE `detection` frames carry `event_type`, `detections[0].class_name`, and `detections[0].confidence`. Always verify a live sample with `opal bus event list --limit 1` when wiring production rules.
 
 ---
 
@@ -1154,7 +1133,7 @@ opal look stream start \
 
 # Bridge the stream's live SSE events onto the Bus bus under `vision.front_door`
 opal look stream watch str-front-door | while IFS= read -r frame_json; do
-  [ -n "$frame_json" ] && opal bus data event publish --topic vision.front_door --source opal-look --data "$frame_json"
+  [ -n "$frame_json" ] && opal bus event publish --topic vision.front_door --source opal-look --data "$frame_json"
 done
 ```
 
@@ -1162,12 +1141,12 @@ done
 
 #### 2. Ask an AI a question — and hear the answer
 
-*Interfaces: `think` + `say`.* `opal think ask` submits a task, waits for completion, and prints only the final `answer` text, which pipes cleanly into `opal say generate - --play`.
+*Interfaces: `think` + `say`.* `opal think task add` submits a task, waits for completion, and prints only the final `answer` text, which pipes cleanly into `opal say generate speech --text -`.
 
 ```bash
 # Ask Think a question and pipe the plain-text answer straight into Say for immediate playback
-opal think ask "Why do touch-tone phones use two simultaneous frequencies per button? Answer in two clear sentences." \
-  | opal say generate - --voice-id en-gb-alan-low --play
+opal think task add --prompt "Why do touch-tone phones use two simultaneous frequencies per button? Answer in two clear sentences." \
+  | opal say generate speech --text - --voice-id en-gb-alan-low
 ```
 
 <a id="recipe-3"></a>
@@ -1226,7 +1205,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Workstation shutdown scheduled in sixty seconds. Run shutdown dash c to abort.","--volume","1.4","--play"]' \
+  --args '["say","generate","speech","--text","Workstation shutdown scheduled in sixty seconds. Run shutdown dash c to abort.","--volume","1.4"]' \
   --stdin none \
   --description "Announce a 60-second shutdown warning."
 
@@ -1253,25 +1232,17 @@ opal bus rule add \
 
 <a id="recipe-5"></a>
 
-#### 5. Setting up a persona across the suite
+#### 5. Using a persona across the suite
 
-*Interfaces: `think` + `say` + `listen` + `look` + `bus`.* OPAL Think is the authoritative persona owner (`x-opal-persona`), while Say validates that `voice_id` resolves to an installed TTS voice. Register `jarvis` across the suite, validate service-local bindings, and run a spoken character check.
+*Interfaces: `think` + `say`.* A persona is simply a string — there is no registry to provision. Pass the same `jarvis` name to each persona-aware service and each applies its own persona-specific behavior (Think's character, Say's voice).
 
 ```bash
-# 1. Create the authoritative persona record in Think and mirror it across standalone services
-opal think persona add  --persona-id jarvis --name "Jarvis" --description "Polite, understated lab steward" --voice-id en-gb-alan-low
-opal say persona add    --persona-id jarvis --name "Jarvis" --description "Polite, understated lab steward" --voice-id en-gb-alan-low
-opal listen persona add --persona-id jarvis --name "Jarvis" --description "Polite, understated lab steward" --voice-id en-gb-alan-low
-opal look persona add   --persona-id jarvis --name "Jarvis" --description "Polite, understated lab steward" --voice-id en-gb-alan-low
-opal bus persona add  --persona-id jarvis --name "Jarvis" --description "Polite, understated lab steward" --voice-id en-gb-alan-low
+# 1. Have Jarvis introduce himself using both his Think persona and his Say voice
+opal think task add --prompt "Introduce yourself in one understated sentence." --persona jarvis \
+  | opal say generate speech --text - --persona jarvis
 
-# 2. Verify service-specific bindings (Think checks model/instructions; Say checks voice_id)
-opal think persona validate jarvis
-opal say persona validate jarvis
-
-# 3. Have Jarvis introduce himself using both his Think persona and his Say voice
-opal think ask "Introduce yourself in one understated sentence." --persona-id jarvis \
-  | opal say generate - --persona-id jarvis --play
+# 2. Say takes the same string — what the name means is each service's own business
+opal say generate speech --text "At your service." --persona jarvis
 ```
 
 <a id="recipe-6"></a>
@@ -1282,7 +1253,7 @@ opal think ask "Introduce yourself in one understated sentence." --persona-id ja
 
 ```bash
 # 1. Create a persistent assistant session in Think
-opal think session add --title "Desk Assistant" --persona-id jarvis
+opal think session add --title "Desk Assistant" --persona jarvis
 
 # 2. Add a general-purpose assistant intent in Listen
 opal listen intent add \
@@ -1297,7 +1268,7 @@ opal bus action add \
   --method POST \
   --url http://127.0.0.1:8083/api/v1/task/ \
   --body-mode template \
-  --body '{"session_id":"ses-desk","persona_id":"jarvis","prompt":"The user said: {{data.transcript}}. Reply helpfully in at most two spoken sentences by invoking the speak action.","context":"{{event}}","max_steps":5}' \
+  --body '{"session_id":"ses-desk","persona":"jarvis","prompt":"The user said: {{data.transcript}}. Reply helpfully in at most two spoken sentences by invoking the speak action.","context":"{{event}}","max_steps":5}' \
   --timeout-seconds 30 \
   --description "Forward spoken user queries to the persistent Think session."
 
@@ -1411,7 +1382,7 @@ for v in json.load(sys.stdin):
     vid, name = v['voice_id'], v['name']
     wav = f'/tmp/soundoff-{vid}.wav'
     phrase = f'Hello from OPAL Say. My voice identifier is {name}.'
-    subprocess.run(['opal', 'say', 'generate', phrase, '--voice-id', vid, '--out', wav, '--play'], check=True)
+    subprocess.run(['opal', 'say', 'generate', 'speech', '--text', phrase, '--voice-id', vid, '--output', wav], check=True)
     subprocess.run(['opal', 'listen', 'recognition', 'test-audio', wav, '--no-save-log'], check=True)
 "
 ```
@@ -1431,20 +1402,20 @@ TRANSCRIPT=$(opal listen recognition test-audio user-utterance.wav --no-save-log
 RANDOM_VOICE=$(opal say voice list --enabled \
   | python3 -c "import json, random, sys; print(random.choice(json.load(sys.stdin))['voice_id'])")
 
-opal say generate "$TRANSCRIPT" --voice-id "$RANDOM_VOICE" --play
+opal say generate speech --text "$TRANSCRIPT" --voice-id "$RANDOM_VOICE"
 ```
 
 <a id="recipe-11"></a>
 
 #### 11. Voice lab: one trigger phrase across every persona
 
-*Interfaces: `say` + `listen`.* Synthesize the exact same wakeword-prefixed command using every registered persona's bound voice, then run each WAV through `opal listen recognition test-audio --require-wakeword` to verify intent recognition stays rock-solid regardless of speaker timbre or accent.
+*Interfaces: `say` + `listen`.* Synthesize the exact same wakeword-prefixed command under each persona name you use, then run each WAV through `opal listen recognition test-audio --require-wakeword` to verify intent recognition stays rock-solid regardless of speaker timbre or accent.
 
 ```bash
 # Synthesize the same wakeword + command across personas and verify every one hits `lights.turn_on`
 for PERSONA in vox amy jarvis; do
-  opal say generate "hey opal, turn on the lights in the kitchen" \
-    --persona-id "$PERSONA" \
+  opal say generate speech --text "hey opal, turn on the lights in the kitchen" \
+    --persona "$PERSONA" \
     --out "/tmp/test-${PERSONA}.wav"
   opal listen recognition test-audio "/tmp/test-${PERSONA}.wav" --require-wakeword --no-save-log
 done
@@ -1459,7 +1430,7 @@ done
 ```bash
 # Find the breaking point of your STT engine across five speaking rates
 for SPEED in 0.6 1.0 1.4 1.8 2.2; do
-  opal say generate "hey opal, turn on the lights in the galley" \
+  opal say generate speech --text "hey opal, turn on the lights in the galley" \
     --voice-id en-us-lessac-medium \
     --speed "$SPEED" \
     --out "/tmp/sweep-${SPEED}.wav"
@@ -1477,21 +1448,21 @@ done
 ```bash
 # Transcribe -> paraphrase in Think -> speak aloud as Vox
 opal listen recognition test-audio raw-rant.wav --no-save-log \
-  | opal think ask "Paraphrase the `transcript` field in this JSON into one impeccably polite, diplomatic sentence suitable for a formal email. Output the sentence only." --context - \
-  | opal say generate - --persona-id vox --play
+  | opal think task add --prompt "Paraphrase the `transcript` field in this JSON into one impeccably polite, diplomatic sentence suitable for a formal email. Output the sentence only." \
+  | opal say generate speech --text - --persona vox
 ```
 
 <a id="recipe-14"></a>
 
 #### 14. Paraphrase factory for intent training
 
-*Interfaces: `think` + `listen`.* Bootstrapping NLU intents by hand gets repetitive fast. Ask Think for ten diverse, colloquial ways a human might ask to turn off the lights, and feed each line straight into `opal listen phrase add`.
+*Interfaces: `think` + `listen`.* Bootstrapping NLU intents by hand gets repetitive fast. Ask Think for ten diverse, colloquial ways a human might ask to turn off the lights, and feed each line straight into `opal listen intent-phrase add`.
 
 ```bash
 # Generate 8 natural paraphrases in Think and register every one on intent `int-lights-off`
-opal think ask "Write 8 natural, distinct ways someone at home might ask to turn off the lights in a {room}. Lowercase, no numbering, no quotes, one phrase per line." \
+opal think task add --prompt "Write 8 natural, distinct ways someone at home might ask to turn off the lights in a {room}. Lowercase, no numbering, no quotes, one phrase per line." \
   | while IFS= read -r PHRASE; do
-      [ -n "$PHRASE" ] && opal listen phrase add int-lights-off --phrase "$PHRASE"
+      [ -n "$PHRASE" ] && opal listen intent-phrase add int-lights-off --phrase "$PHRASE"
     done
 ```
 
@@ -1504,12 +1475,12 @@ opal think ask "Write 8 natural, distinct ways someone at home might ask to turn
 ```bash
 # Ask Think which existing intent best matches failed utterance `fu-07`, then promote it
 INTENTS=$(opal listen intent list)
-MISS=$(opal listen data failed-utterance show fu-07)
+MISS=$(opal listen failed-utterance show fu-07)
 
-SUGGESTED_ID=$(opal think ask "Given `miss.transcript` and the `intents` list in context, reply with ONLY the matching intent `id` (or `none`)." \
-  --context "{\"miss\":$MISS,\"intents\":$INTENTS}")
+SUGGESTED_ID=$(opal think task add --prompt "Given `miss.transcript` and the `intents` list in context, reply with ONLY the matching intent `id` (or `none`)." \
+ 
 
-[ "$SUGGESTED_ID" != "none" ] && opal listen data failed-utterance promote fu-07 --intent-id "$SUGGESTED_ID" --create-regression
+[ "$SUGGESTED_ID" != "none" ] && opal listen failed-utterance promote fu-07 --intent-id "$SUGGESTED_ID" --create-regression
 ```
 
 <a id="recipe-16"></a>
@@ -1521,8 +1492,8 @@ SUGGESTED_ID=$(opal think ask "Given `miss.transcript` and the `intents` list in
 ```bash
 # Run regressions -> summarize in one spoken sentence -> play on speakers
 opal listen regression run --enabled-only \
-  | opal think ask "Summarize this regression test run in at most two spoken sentences: state total passed/failed and name any failed test." --context - \
-  | opal say generate - --persona-id amy --play
+  | opal think task add --prompt "Summarize this regression test run in at most two spoken sentences: state total passed/failed and name any failed test." \
+  | opal say generate speech --text - --persona amy
 ```
 
 ---
@@ -1564,7 +1535,7 @@ opal bus rule add \
 # 3. Start the yard stream and pipe SSE events to Bus
 opal look stream start --source rtsp://192.168.1.42:554/stream1 --engine-id yolo --model-id yolo11n --idempotency-key yard-watch
 opal look stream watch str-yard | while IFS= read -r ev; do
-  [ -n "$ev" ] && opal bus data event publish --topic vision.yard --source opal-look --data "$ev"
+  [ -n "$ev" ] && opal bus event publish --topic vision.yard --source opal-look --data "$ev"
 done
 ```
 
@@ -1584,7 +1555,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["look","stream","snapshot","str-porch-pkg","--annotated","--out","/var/tmp/latest-package.jpg"]' \
+  --args '["look","stream","snapshot","str-porch-pkg","--annotated","--output","/var/tmp/latest-package.jpg"]' \
   --stdin none \
   --description "Save an annotated snapshot of the delivered package."
 
@@ -1593,7 +1564,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","There is a package on the front porch.","--persona-id","vox","--play"]' \
+  --args '["say","generate","speech","--text","There is a package on the front porch.","--persona","vox"]' \
   --stdin none \
   --description "Announce a package on the porch."
 
@@ -1605,7 +1576,7 @@ opal bus rule add \
   --actions '["snap-package","say-package"]'
 
 opal look stream watch str-porch-pkg | while IFS= read -r ev; do
-  [ -n "$ev" ] && opal bus data event publish --topic porch.detection --source opal-look --data "$ev"
+  [ -n "$ev" ] && opal bus event publish --topic porch.detection --source opal-look --data "$ev"
 done
 ```
 
@@ -1666,7 +1637,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["look","stream","snapshot","str-door-cam","--out","/var/tmp/porch-visitor.jpg"]' \
+  --args '["look","stream","snapshot","str-door-cam","--output","/var/tmp/porch-visitor.jpg"]' \
   --stdin none \
   --description "Save a clean JPEG snapshot of the porch visitor."
 
@@ -1675,7 +1646,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Good evening. The front porch camera is active. How may we help you?","--persona-id","vox","--play"]' \
+  --args '["say","generate","speech","--text","Good evening. The front porch camera is active. How may we help you?","--persona","vox"]' \
   --stdin none \
   --description "Politely greet a porch visitor."
 
@@ -1716,10 +1687,10 @@ opal bus rule add \
 *Interfaces: `look` + `think` + `say`.* Grab a live frame of the driveway, run `predict image`, and let Think count vehicles (`car`, `truck`, `motorcycle`) and announce how many guest parking spots remain.
 
 ```bash
-opal look stream snapshot str-driveway --out /tmp/driveway.jpg
+opal look stream snapshot str-driveway --output /tmp/driveway.jpg
 opal look predict image --engine-id yolo --model-id yolo11n --source /tmp/driveway.jpg --confidence 0.45 \
-  | opal think ask "Our driveway holds 4 vehicles. Count every car, truck, or motorcycle in `detections` and state in one sentence how many vehicles are parked and how many spots remain." --context - \
-  | opal say generate - --play
+  | opal think task add --prompt "Our driveway holds 4 vehicles. Count every car, truck, or motorcycle in `detections` and state in one sentence how many vehicles are parked and how many spots remain." \
+  | opal say generate speech --text -
 ```
 
 <a id="recipe-23"></a>
@@ -1734,7 +1705,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Warning: camera stream {{data.stream_id}} has failed and needs attention.","--play"]' \
+  --args '["say","generate","speech","--text","Warning: camera stream {{data.stream_id}} has failed and needs attention."]' \
   --stdin none \
   --description "Announce a failed Look camera stream."
 
@@ -1762,7 +1733,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["look","stream","snapshot","str-livingroom","--no-annotated","--out","/var/tmp/photobooth-latest.jpg"]' \
+  --args '["look","stream","snapshot","str-livingroom","--no-annotated","--output","/var/tmp/photobooth-latest.jpg"]' \
   --stdin none \
   --description "Capture a clean JPEG from the living-room stream."
 
@@ -1771,7 +1742,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Got it. Photo saved.","--play"]' \
+  --args '["say","generate","speech","--text","Got it. Photo saved."]' \
   --stdin none \
   --description "Confirm the photo capture aloud."
 
@@ -1789,9 +1760,9 @@ opal bus rule add \
 *Interfaces: `look` + `bus` + `think` + `say`.* Query the day's stored `vision.front_door` events from Bus, pass the bounded array to Think as untrusted context, and listen to a two-sentence evening security recap.
 
 ```bash
-opal bus data event list --topic vision.front_door --limit 200 \
-  | opal think ask "Summarize today's front-door detections in two calm sentences: mention what classes appeared, approximate peak activity times, and whether anything looked unusual." --context - \
-  | opal say generate - --persona-id vox --play
+opal bus event list --topic vision.front_door --limit 200 \
+  | opal think task add --prompt "Summarize today's front-door detections in two calm sentences: mention what classes appeared, approximate peak activity times, and whether anything looked unusual." \
+  | opal say generate speech --text - --persona vox
 ```
 
 <a id="recipe-26"></a>
@@ -1806,7 +1777,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Friendly workshop reminder: put your safety glasses on before flipping that switch.","--play"]' \
+  --args '["say","generate","speech","--text","Friendly workshop reminder: put your safety glasses on before flipping that switch."]' \
   --stdin none \
   --description "Remind woodworker to wear eye protection."
 
@@ -1827,14 +1798,14 @@ opal bus rule add \
 
 #### 27. Make up a story about...
 
-*Interfaces: `think` + `say`.* Pass any imaginative topic to Think and pipe the finished story straight into `opal say stream - --play` so progressive PCM narration begins immediately without waiting for the final sentence to synthesize.
+*Interfaces: `think` + `say`.* Pass any imaginative topic to Think and pipe the finished story straight into `opal say generate stream-speech -` so progressive PCM narration begins immediately without waiting for the final sentence to synthesize.
 
 ```bash
 TOPIC="a retired submarine captain who opens a tiny bakery on Mars"
 
-opal think ask "Make up a cozy, two-minute story about ${TOPIC}. Write for spoken narration with no markdown formatting." \
+opal think task add --prompt "Make up a cozy, two-minute story about ${TOPIC}. Write for spoken narration with no markdown formatting." \
   --timeout-seconds 240 \
-  | opal say stream - --persona-id vox --speed 0.92 --play
+  | opal say generate stream-speech - --persona vox --speed 0.92
 ```
 
 <a id="recipe-28"></a>
@@ -1876,15 +1847,15 @@ opal bus rule add \
 opal think session add --title "Saturday Spelling Bee"
 
 # 2. Judge announces the word and uses it in a sentence (without revealing the spelling in audio!)
-opal think chat "You are a friendly Spelling Bee pronouncer. Pick a challenging 8-to-11-letter English word, state the word, give its definition, and use it in a sentence. Do NOT spell it out." \
+opal think task add --prompt "You are a friendly Spelling Bee pronouncer. Pick a challenging 8-to-11-letter English word, state the word, give its definition, and use it in a sentence. Do NOT spell it out." \
   --session-id ses-bee \
-  | opal say generate - --voice-id en-us-lessac-medium --speed 0.85 --play
+  | opal say generate speech --text - --voice-id en-us-lessac-medium --speed 0.85
 
 # 3. Record your spoken spelling into `attempt.wav`, transcribe with Listen, and let Think grade it
 opal listen recognition test-audio attempt.wav --no-save-log \
-  | opal think chat "The JSON context holds the contestant's spoken transcript attempting to spell your word. Judge whether the letter sequence is right, state the running score, spell the word clearly for confirmation, and announce the next word." \
-      --session-id ses-bee --context - \
-  | opal say generate - --voice-id en-us-lessac-medium --speed 0.90 --play
+  | opal think task add --prompt "The JSON context holds the contestant's spoken transcript attempting to spell your word. Judge whether the letter sequence is right, state the running score, spell the word clearly for confirmation, and announce the next word." \
+      --session-id ses-bee \
+  | opal say generate speech --text - --voice-id en-us-lessac-medium --speed 0.90
 ```
 
 <a id="recipe-30"></a>
@@ -1897,15 +1868,15 @@ opal listen recognition test-audio attempt.wav --no-save-log \
 opal think session add --title "Pub Quiz: Science & History"
 
 # Ask Round 1
-opal think chat "You are a witty pub-quiz host. Ask Question 1 of 5 on science or history. Keep it to two sentences and hold back the answer." \
+opal think task add --prompt "You are a witty pub-quiz host. Ask Question 1 of 5 on science or history. Keep it to two sentences and hold back the answer." \
   --session-id ses-quiz \
-  | opal say generate - --persona-id vox --play
+  | opal say generate speech --text - --persona vox
 
 # Grade Team A's spoken answer and immediately tee up Question 2
 opal listen recognition test-audio team-answer.wav --no-save-log \
-  | opal think chat "Grade `transcript` in context against your last question, announce the updated score in one sentence, and ask Question 2." \
-      --session-id ses-quiz --context - \
-  | opal say generate - --persona-id vox --play
+  | opal think task add --prompt "Grade `transcript` in context against your last question, announce the updated score in one sentence, and ask Question 2." \
+      --session-id ses-quiz \
+  | opal say generate speech --text - --persona vox
 ```
 
 <a id="recipe-31"></a>
@@ -1939,7 +1910,7 @@ opal bus rule add \
 
 # Kick off Question 1
 opal listen recognition start
-opal think chat "Start a 5-question speed drill on the 8 times table. Speak Question 1 aloud using the speak action." --session-id ses-math8
+opal think task add --prompt "Start a 5-question speed drill on the 8 times table. Speak Question 1 aloud using the speak action." --session-id ses-math8
 ```
 
 <a id="recipe-32"></a>
@@ -1951,14 +1922,14 @@ opal think chat "Start a 5-question speed drill on the 8 times table. Speak Ques
 ```bash
 opal think session add --title "Fractions Tutor"
 
-opal think chat "Pose one practical cooking word problem involving multiplying fractions. Do not give the answer." \
+opal think task add --prompt "Pose one practical cooking word problem involving multiplying fractions. Do not give the answer." \
   --session-id ses-tutor \
-  | opal say generate - --speed 0.9 --play
+  | opal say generate speech --text - --speed 0.9
 
 opal listen recognition test-audio student-work.wav --no-save-log \
-  | opal think chat "Inspect `transcript` in context. If correct, congratulate the student. If wrong, do NOT reveal the answer — ask one guiding question that points at the first arithmetic slip." \
-      --session-id ses-tutor --context - \
-  | opal say generate - --speed 0.9 --play
+  | opal think task add --prompt "Inspect `transcript` in context. If correct, congratulate the student. If wrong, do NOT reveal the answer — ask one guiding question that points at the first arithmetic slip." \
+      --session-id ses-tutor \
+  | opal say generate speech --text - --speed 0.9
 ```
 
 <a id="recipe-33"></a>
@@ -1969,13 +1940,13 @@ opal listen recognition test-audio student-work.wav --no-save-log \
 
 ```bash
 # 1. Generate and hear a Spanish travel phrase in a native Spanish TTS voice
-PHRASE_ES=$(opal think ask "Give one polite Spanish sentence for ordering two coffees and asking for the check. Output Spanish text only.")
-opal say generate "$PHRASE_ES" --voice-id es-es-davefx-medium --speed 0.85 --play
+PHRASE_ES=$(opal think task add --prompt "Give one polite Spanish sentence for ordering two coffees and asking for the check. Output Spanish text only.")
+opal say generate speech --text "$PHRASE_ES" --voice-id es-es-davefx-medium --speed 0.85
 
 # 2. Compare your recorded repetition against the target sentence
 opal listen recognition test-audio my-spanish-attempt.wav --no-save-log \
-  | opal think ask "Target Spanish phrase: '$PHRASE_ES'. Compare it with `transcript` in context and give one encouraging pronunciation tip in English." --context - \
-  | opal say generate - --voice-id en-us-lessac-medium --play
+  | opal think task add --prompt "Target Spanish phrase: '$PHRASE_ES'. Compare it with `transcript` in context and give one encouraging pronunciation tip in English." \
+  | opal say generate speech --text - --voice-id en-us-lessac-medium
 ```
 
 <a id="recipe-34"></a>
@@ -1987,14 +1958,14 @@ opal listen recognition test-audio my-spanish-attempt.wav --no-save-log \
 ```bash
 opal think session add --title "Twenty Questions"
 
-opal think chat "Secretly pick a physical object found in a kitchen. Tell me only 'I have picked an object — ask Question 1 of 20.'" \
+opal think task add --prompt "Secretly pick a physical object found in a kitchen. Tell me only 'I have picked an object — ask Question 1 of 20.'" \
   --session-id ses-20q \
-  | opal say generate - --persona-id amy --play
+  | opal say generate speech --text - --persona amy
 
 opal listen recognition test-audio question-01.wav --no-save-log \
-  | opal think chat "Answer the yes/no question in `transcript` honestly, state how many questions remain, and celebrate if I guessed the exact object." \
-      --session-id ses-20q --context - \
-  | opal say generate - --persona-id amy --play
+  | opal think task add --prompt "Answer the yes/no question in `transcript` honestly, state how many questions remain, and celebrate if I guessed the exact object." \
+      --session-id ses-20q \
+  | opal say generate speech --text - --persona amy
 ```
 
 <a id="recipe-35"></a>
@@ -2034,10 +2005,10 @@ opal bus rule add \
 *Interfaces: `look` + `think` + `say`.* Snap a frame of the desk camera over a science diagram or lab setup, detect the objects present, and ask Think for a conceptual study hint.
 
 ```bash
-opal look stream snapshot str-desk --out /tmp/desk-diagram.jpg
+opal look stream snapshot str-desk --output /tmp/desk-diagram.jpg
 opal look predict image --engine-id yolo --model-id yolo11n --source /tmp/desk-diagram.jpg \
-  | opal think ask "Based on the objects detected on the student's desk in context, give a two-sentence study prompt without giving away textbook answers." --context - \
-  | opal say generate - --play
+  | opal think task add --prompt "Based on the objects detected on the student's desk in context, give a two-sentence study prompt without giving away textbook answers." \
+  | opal say generate speech --text -
 ```
 
 ---
@@ -2067,7 +2038,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Turning on the {{data.slot_values.room}} lights.","--play"]' \
+  --args '["say","generate","speech","--text","Turning on the {{data.slot_values.room}} lights."]' \
   --stdin none \
   --description "Confirm room light activation aloud."
 
@@ -2093,7 +2064,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["look","stream","snapshot","str-door-cam","--out","/var/tmp/doorbell-press.jpg"]' \
+  --args '["look","stream","snapshot","str-door-cam","--output","/var/tmp/doorbell-press.jpg"]' \
   --stdin none \
   --description "Capture porch frame on doorbell press."
 
@@ -2102,7 +2073,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Someone just pressed the {{data.door}} doorbell.","--persona-id","vox","--play"]' \
+  --args '["say","generate","speech","--text","Someone just pressed the {{data.door}} doorbell.","--persona","vox"]' \
   --stdin none \
   --description "Announce which doorbell was pressed."
 
@@ -2113,7 +2084,7 @@ opal bus rule add \
   --actions '["snap-doorbell","say-doorbell"]'
 
 # Test it without walking outside
-opal bus data event publish --topic home.doorbell.pressed --source porch-zigbee --data '{"door":"front"}'
+opal bus event publish --topic home.doorbell.pressed --source porch-zigbee --data '{"door":"front"}'
 ```
 
 <a id="recipe-39"></a>
@@ -2138,7 +2109,7 @@ opal bus rule add \
   --conditions '[{"path":"data.moisture_pct","operator":"lt","value":18}]' \
   --actions '["narrate-thirsty-bed"]'
 
-opal bus data event publish --topic garden.soil.moisture --source patio-esp32 --data '{"bed":"basil","moisture_pct":13.8}'
+opal bus event publish --topic garden.soil.moisture --source patio-esp32 --data '{"bed":"basil","moisture_pct":13.8}'
 ```
 
 <a id="recipe-40"></a>
@@ -2153,7 +2124,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Urgent alert! Water leak detected near the {{data.sensor}}. Shut off the main valve.","--volume","2.0","--play"]' \
+  --args '["say","generate","speech","--text","Urgent alert! Water leak detected near the {{data.sensor}}. Shut off the main valve.","--volume","2.0"]' \
   --stdin none \
   --description "High-volume spoken water-leak alarm."
 
@@ -2162,7 +2133,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["look","stream","snapshot","str-utility","--out","/var/tmp/leak-evidence.jpg"]' \
+  --args '["look","stream","snapshot","str-utility","--output","/var/tmp/leak-evidence.jpg"]' \
   --stdin none \
   --description "Capture utility-room camera frame on leak alert."
 
@@ -2190,7 +2161,7 @@ opal bus action add \
   --type shell \
   --mode exec \
   --executable /usr/local/bin/opal \
-  --args '["say","generate","Attention household: dinner is served while it is still hot.","--persona-id","vox","--volume","1.6","--play"]' \
+  --args '["say","generate","speech","--text","Attention household: dinner is served while it is still hot.","--persona","vox","--volume","1.6"]' \
   --stdin none \
   --description "Broadcast the dinner announcement."
 
@@ -2208,14 +2179,14 @@ opal bus rule add \
 *Interfaces: `think` + `bus` + `look` + `say`.* One scheduled cron line at 7:30 AM: Think invokes `inspect-front-door` (from Recipe 19) through Bus, checks overnight `home.*` events, and delivers a concise spoken morning report via `speak`.
 
 ```bash
-OVERNIGHT=$(opal bus data event list --topic 'home.doorbell.pressed' --limit 20)
+OVERNIGHT=$(opal bus event list --topic 'home.doorbell.pressed' --limit 20)
 
 opal think task add \
   "Good-morning briefing: call the inspect-front-door action to see what is on the porch right now, combine that with the overnight doorbell events in context, and invoke the speak action with a cheerful two-sentence summary." \
-  --context "{\"overnight_doorbells\":$OVERNIGHT}" \
+  \
   --max-steps 6 \
   --idempotency-key "briefing-$(date +%F)" \
-  --wait
+ 
 ```
 
 <a id="recipe-43"></a>
@@ -2228,8 +2199,8 @@ opal think task add \
 opal say profile activate bedtime
 opal listen profile activate night-mode
 opal bus rule update spot-bear --no-enabled
-opal bus data event publish --topic home.mode.changed --source cli --data '{"mode":"goodnight"}'
-opal say generate "Goodnight mode active. Daytime yard alerts are muted." --play
+opal bus event publish --topic home.mode.changed --source cli --data '{"mode":"goodnight"}'
+opal say generate speech --text "Goodnight mode active. Daytime yard alerts are muted."
 ```
 
 ---
@@ -2253,8 +2224,8 @@ opal bus rule add \
 
 # Drop this at the tail of any long build script:
 npm run check \
-  && opal bus data event publish --topic ci.contracts.passed --source local-ci --data '{"text":"All OpenAPI contracts validated and bundled cleanly."}' \
-  || opal bus data event publish --topic ci.contracts.failed --source local-ci --data '{"text":"Contract check failed. Step away from git push."}'
+  && opal bus event publish --topic ci.contracts.passed --source local-ci --data '{"text":"All OpenAPI contracts validated and bundled cleanly."}' \
+  || opal bus event publish --topic ci.contracts.failed --source local-ci --data '{"text":"Contract check failed. Step away from git push."}'
 ```
 
 <a id="recipe-45"></a>
@@ -2267,9 +2238,9 @@ npm run check \
 LOOK_LOG=$(opal look service log --lines 40)
 LISTEN_LOG=$(opal listen service log --lines 40)
 
-opal think ask "Inspect these two OPAL service log tails. In one spoken sentence, name the most urgent error or warning — or confirm both logs look clean." \
-  --context "{\"opal_look\":$LOOK_LOG,\"opal_listen\":$LISTEN_LOG}" \
-  | opal say generate - --persona-id amy --play
+opal think task add --prompt "Inspect these two OPAL service log tails. In one spoken sentence, name the most urgent error or warning — or confirm both logs look clean." \
+  \
+  | opal say generate speech --text - --persona amy
 ```
 
 <a id="recipe-46"></a>
@@ -2280,9 +2251,9 @@ opal think ask "Inspect these two OPAL service log tails. In one spoken sentence
 
 ```bash
 # Grab the latest failed or dropped execution and have Think explain how to fix it
-opal bus data execution show exe-failed-42 \
-  | opal think ask "Analyze this OPAL Bus Execution record (`status`, `error_code`, `error_message`, `stderr`). Explain why it failed and give the exact fix in two concise sentences." --context - \
-  | opal say generate - --play
+opal bus execution show exe-failed-42 \
+  | opal think task add --prompt "Analyze this OPAL Bus Execution record (`status`, `error_code`, `error_message`, `stderr`). Explain why it failed and give the exact fix in two concise sentences." \
+  | opal say generate speech --text -
 ```
 
 <a id="recipe-47"></a>
@@ -2292,17 +2263,17 @@ opal bus data execution show exe-failed-42 \
 *Interfaces: `look` + `think` + `say`.* Snapshot an overhead desk stream, run YOLO object detection, and trigger a spoken warning if no `laptop` appears in the detections.
 
 ```bash
-opal look stream snapshot str-office-desk --out /tmp/desk-check.jpg
+opal look stream snapshot str-office-desk --output /tmp/desk-check.jpg
 opal look predict image --engine-id yolo --model-id yolo11n --source /tmp/desk-check.jpg --confidence 0.50 \
-  | opal think ask "Check `detections` in context: if at least one `laptop` is present, reply ONLY with `Laptop present.` Otherwise reply with an urgent sentence warning that the laptop is missing from the desk." --context - \
-  | opal say generate - --play
+  | opal think task add --prompt "Check `detections` in context: if at least one `laptop` is present, reply ONLY with `Laptop present.` Otherwise reply with an urgent sentence warning that the laptop is missing from the desk." \
+  | opal say generate speech --text -
 ```
 
 <a id="recipe-48"></a>
 
 #### 48. Start all services
 
-*Interfaces: `bus` + `say` + `look` + `look-yolo` + `think` + `listen`.* Bring up the entire OPAL fleet in dependency order (Bus first, TTS and vision adapters next, Think reasoning, and Listen's microphone pipeline last), verify `.ready == true` across every health report, and announce boot completion out loud.
+*Interfaces: `bus` + `say` + `look` + `look-yolo` + `think` + `listen`.* Bring up the entire OPAL fleet in dependency order (Bus first, TTS and vision adapters next, Think reasoning, and Listen's microphone pipeline last), verify every service is logging, and announce boot completion out loud.
 
 ```bash
 # 1. Start every module in dependency order (--append preserves prior log history)
@@ -2313,17 +2284,17 @@ opal look service start --append
 opal think service start --append
 opal listen service start --append
 
-# 2. Verify health across all modules
-opal bus service health
-opal say service health
-opal look-yolo service health
-opal look service health
-opal think service health
-opal listen service health
+# 2. Verify every module is logging
+opal bus service log --lines 1
+opal say service log --lines 1
+opal look-yolo service log --lines 1
+opal look service log --lines 1
+opal think service log --lines 1
+opal listen service log --lines 1
 
 # 3. Record fleet boot on the event bus and announce readiness
-opal bus data event publish --topic ops.fleet.started --source boot-script --data '{"modules":6}'
-opal say generate "All OPAL ecosystem services are online and ready." --persona-id jarvis --play
+opal bus event publish --topic ops.fleet.started --source boot-script --data '{"modules":6}'
+opal say generate speech --text "All OPAL ecosystem services are online and ready." --persona jarvis
 ```
 
 <a id="recipe-49"></a>
@@ -2344,9 +2315,9 @@ for SVC in event say listen look look-yolo think; do
 done
 
 # 2. Ask Think to cross-check Bus rules against defined Bus actions
-opal think ask "Audit this exported opal-bus snapshot: confirm every action ID referenced in rules exists in actions, in one sentence." \
-  --context "@${DIR}/event.yaml" \
-  | opal say generate - --persona-id amy --play
+opal think task add --prompt "Audit this exported opal-bus snapshot: confirm every action ID referenced in rules exists in actions, in one sentence." \
+  \
+  | opal say generate speech --text - --persona amy
 ```
 
 <a id="recipe-50"></a>
@@ -2357,10 +2328,10 @@ opal think ask "Audit this exported opal-bus snapshot: confirm every action ID r
 
 ```bash
 # 1. Speak the sign-off while Say is still running
-opal say generate "OPAL fleet entering scheduled maintenance. Standing down all faculties." --persona-id vox --play
+opal say generate speech --text "OPAL fleet entering scheduled maintenance. Standing down all faculties." --persona vox
 
 # 2. Record the shutdown marker in Bus before tearing down producers
-opal bus data event publish --topic ops.fleet.stopping --source ops-cli --data '{"reason":"scheduled maintenance"}'
+opal bus event publish --topic ops.fleet.stopping --source ops-cli --data '{"reason":"scheduled maintenance"}'
 
 # 3. Stop edge capture and reasoning first, adapters next, and the Bus bus last
 opal listen recognition stop

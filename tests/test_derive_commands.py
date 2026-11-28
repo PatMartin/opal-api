@@ -3,8 +3,8 @@
 Every operation in every published module must derive exactly one unique
 command, with zero collisions and zero underived ops. Where a baseline
 x-opal-cli binding exists the derived tail is compared; the only allowed
-differences are the three approved categories (preserved `service
-health`, preserved `config setting` parent, yolo plural normalization).
+differences are the approved categories (preserved `config setting`
+parent, yolo plural normalization).
 """
 import os
 import sys
@@ -24,17 +24,19 @@ def check(ok, name, detail=""):
     failures += 0 if ok else 1
 
 
-EXPECTED_OPS = {"opal_bus": 45, "opal_listen": 63, "opal_look": 45,
-                "opal_say": 39, "opal_think": 36, "opal_look_yolo": 35}
+EXPECTED_OPS = {"opal_bus": 36, "opal_listen": 54, "opal_look": 36,
+                "opal_say": 26, "opal_think": 27, "opal_look_yolo": 28}
 
 # approved derived-vs-binding differences: path -> (derived, bound)
 SHARED_DIFFS = {
-    "/api/v1/health/|get": ("health show", "service health"),
-    "/api/v1/setting/|get": ("setting list", "config setting list"),
-    "/api/v1/setting/{key}|get": ("setting show", "config setting show"),
-    "/api/v1/setting/{key}|put": ("setting set", "config setting set"),
-    "/api/v1/setting/{key}|delete": ("setting remove",
-                                     "config setting remove"),
+    "/api/v1/config/setting/|get": ("config-setting list",
+                                    "config setting list"),
+    "/api/v1/config/setting/{key}|get": ("config-setting show",
+                                         "config setting show"),
+    "/api/v1/config/setting/{key}|put": ("config-setting set",
+                                         "config setting set"),
+    "/api/v1/config/setting/{key}|delete": ("config-setting remove",
+                                           "config setting remove"),
 }
 YOLO_DIFFS = {
     "/api/v1/engine/|get": ("engine list", "engines list"),
@@ -54,7 +56,6 @@ YOLO_DIFFS = {
 SPOT = {
     "/api/v1/profile/|get": "profile list",
     "/api/v1/profile/{profile_id}/activate|post": "profile activate",
-    "/api/v1/persona/{persona_id}/validate|post": "persona validate",
     "/api/v1/config/save|post": "config save",
     "/api/v1/service/log|get": "service log",
 }
@@ -135,7 +136,7 @@ def main():
               == [c.tail for c in again.commands],
               f"{stem}: derivation is deterministic")
 
-    check(total == 263, "all 263 module operations derive", str(total))
+    check(total == 207, "all 207 module operations derive", str(total))
 
     # module-specific derivations recovered from opids
     look = D.derive(spec_util.load(
@@ -176,7 +177,7 @@ def main():
         os.path.join(ROOT, "openapi", "opal_say.yaml")), stem="opal_say")
     sa = {f"{c.path}|{c.method}": c.tail for c in say.commands}
     for key, tail in {
-        "/api/v1/engine/{engine_id}/validate|post": "engine validate",
+        "/api/v1/voice/{voice_id}/validate|post": "voice validate",
         "/api/v1/voice/{voice_id}/test|post": "voice test",
         "/api/v1/generate|post": "generate speech",
         "/api/v1/generate/stream|post": "generate stream-speech",

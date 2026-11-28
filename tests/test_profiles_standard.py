@@ -175,14 +175,14 @@ def check_module(d, name, quiet=False):
         bc = bmap.get(key)
         body = bc.body if bc else None
         c(body is not None and body.mode in ("mixed", "json"),
-          f"profile {label} accepts --in/--file/--json body input")
-        c("--in" in _compat.INPUT_FLAG_ALIASES.get("--file", []),
-          f"profile {label} --in aliases --file")
+          f"profile {label} accepts --file/--json body input")
+        c(not _compat.INPUT_FLAG_ALIASES,
+          f"profile {label} no --in flag alias")
         c(body is not None
           and set(body.complex_props or []) >= {"shared", "modules"},
           f"profile {label} shared/modules are body-input props")
         c(_rt._load_structured(b"a: 1") == {"a": 1},
-          f"profile {label} --in accepts YAML (baseline semantics)")
+          f"profile {label} --file accepts YAML")
 
     # -- closed namespaced envelope ----------------------------------------
     prof = comps.get("OpalProfile", {})

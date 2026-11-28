@@ -120,7 +120,7 @@ def main():
             check(not uncovered, f"{stem}: baseline binds covered by "
                   "derived inputs", str(uncovered[:4]))
 
-    check(total_bound == 263, "all 263 commands bound", str(total_bound))
+    check(total_bound == 207, "all 207 commands bound", str(total_bound))
     check(total_collisions == 0, "zero flag collisions in corpus",
           str(total_collisions))
 
@@ -139,14 +139,14 @@ def main():
 
     setting = spec_util.load(
         os.path.join(ROOT, "openapi", "opal_look.yaml"))
-    sset = bound["/api/v1/setting/{key}|put"]
+    sset = bound["/api/v1/config/setting/{key}|put"]
     check(sset.body.mode == "flags", "setting put body is flags mode",
           sset.body.mode)
     val = [o for o in sset.body.flags if o.api_name == "value"]
     check(val and val[0].required, "setting --value required")
     check(any(a.api_name == "key" for a in sset.arguments),
           "setting key is positional")
-    fm = flag_map(bound["/api/v1/setting/{key}|put"])
+    fm = flag_map(bound["/api/v1/config/setting/{key}|put"])
     check("--if-match" in fm and fm["--if-match"].required,
           "If-Match binds as required header option", str(list(fm)))
     check("--x-opal-session-id" in fm
@@ -171,10 +171,10 @@ def main():
     ta = lbound["/api/v1/recognition/test_audio|post"]
     check(ta.body.mode == "file", "test_audio is file-upload mode",
           ta.body.mode)
-    pers = lbound["/api/v1/persona/{persona_id}|patch"]
-    en = [o for o in pers.body.flags if o.api_name == "enabled"]
+    prof_patch = lbound["/api/v1/profile/{profile_id}|patch"]
+    en = [o for o in prof_patch.body.flags if o.api_name == "is_active"]
     check(en and en[0].dual, "boolean body prop gets --x/--no-x",
-          str([o.flag for o in pers.body.flags]))
+          str([o.flag for o in prof_patch.body.flags]))
     ev = spec_util.load(os.path.join(ROOT, "openapi", "opal_bus.yaml"))
     ed = D.derive(ev, stem="opal_bus")
     ebound = {f"{bc.command.path}|{bc.command.method}": bc

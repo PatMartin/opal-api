@@ -8,14 +8,13 @@ excluding the shared kernel):
   and operationIds
 * identical request/response shapes, ETag/If-Match preconditions, auth, and
   error requirements
-* the exact CLI subtree `config save|load|validate` + `config setting
-  list|show --name|set --name --value|remove --name` with required flags and
-  no configuration aliases
+* the exact CLI subtree `config save|load|validate` + `config-setting
+  list|show|set|remove` under the configuration namespace, with required
+  flags and no configuration aliases
 * authoring files: each module mounts the five config paths as bare external
   $refs to the kernel Path Items - no local methods, no CLI overrides - and
   the seven operations derive the canonical CLI commands (config save/load/
-  validate, setting list/show/set/remove; `config setting` preserved as a
-  compat alias)
+  validate, config-setting list/show/set/remove; no compat aliases)
   as the single source of truth for the bindings
 * generated bundles in dist/ expose the same seven operations with canonical
   operationIds, CLI bindings and security
@@ -49,18 +48,18 @@ OPS = [
     ("post",   "/api/v1/config/save",     "opal_config_save"),
     ("post",   "/api/v1/config/load",     "opal_config_load"),
     ("post",   "/api/v1/config/validate", "opal_config_validate"),
-    ("get",    "/api/v1/setting/",        "opal_setting_list"),
-    ("get",    "/api/v1/setting/{key}",   "opal_setting_get"),
-    ("put",    "/api/v1/setting/{key}",   "opal_setting_put"),
-    ("delete", "/api/v1/setting/{key}",   "opal_setting_delete"),
+    ("get",    "/api/v1/config/setting/",        "opal_setting_list"),
+    ("get",    "/api/v1/config/setting/{key}",   "opal_setting_get"),
+    ("put",    "/api/v1/config/setting/{key}",   "opal_setting_put"),
+    ("delete", "/api/v1/config/setting/{key}",   "opal_setting_delete"),
 ]
 
 CLI = {
     "/api/v1/config/save":     "config save",
     "/api/v1/config/load":     "config load",
     "/api/v1/config/validate": "config validate",
-    "/api/v1/setting/":        "setting list",
-    "/api/v1/setting/{key}":   None,   # per-method verbs
+    "/api/v1/config/setting/":        "config-setting list",
+    "/api/v1/config/setting/{key}":   None,   # per-method verbs
 }
 RETIRED_OPIDS = {"opal_setting_patch", "opal_backup_validate_stored"}
 LEGACY_VERBS = {"backup", "restore", "export", "import", "download"}
@@ -69,19 +68,18 @@ MOUNTS = {
     "/api/v1/config/save":     "config_save",
     "/api/v1/config/load":     "config_load",
     "/api/v1/config/validate": "config_validate",
-    "/api/v1/setting/":        "settings_collection",
-    "/api/v1/setting/{key}":   "settings_key",
+    "/api/v1/config/setting/":        "settings_collection",
+    "/api/v1/config/setting/{key}":   "settings_key",
 }
 EXPECTED_CLI = {
     ("post",   "/api/v1/config/save"):     "config save",
     ("post",   "/api/v1/config/load"):     "config load",
     ("post",   "/api/v1/config/validate"): "config validate",
-    ("get",    "/api/v1/setting/"):        "setting list",
-    ("get",    "/api/v1/setting/{key}"):   "setting show",
-    ("put",    "/api/v1/setting/{key}"):   "setting set",
-    ("delete", "/api/v1/setting/{key}"):   "setting remove",
+    ("get",    "/api/v1/config/setting/"):        "config-setting list",
+    ("get",    "/api/v1/config/setting/{key}"):   "config-setting show",
+    ("put",    "/api/v1/config/setting/{key}"):   "config-setting set",
+    ("delete", "/api/v1/config/setting/{key}"):   "config-setting remove",
 }
-
 
 def param_names(op):
     return {p.get("name") for p in (op.get("parameters") or []) if isinstance(p, dict)}
@@ -105,7 +103,7 @@ def cli_canonical(bmap, method, path):
     bc = bmap.get(f"{path}|{method}")
     if bc is None or bc.command.tail != EXPECTED_CLI[(method, path)]:
         return False
-    if path == "/api/v1/setting/{key}":
+    if path == "/api/v1/config/setting/{key}":
         if not any(a.api_name == "key" and a.required
                    for a in bc.arguments):
             return False
@@ -119,10 +117,10 @@ def cli_canonical(bmap, method, path):
         # bundles may normalize the free-form value schema to a plain
         # object body; --json/--file input still carries `value`
         return bc.body.mode in ("mixed", "json")
-    if path == "/api/v1/setting/":
+    if path == "/api/v1/config/setting/":
         return True
     if path == "/api/v1/config/save":
-        return True      # scalar-only body flags; --out is an output alias
+        return True      # scalar-only body flags
     # config load/validate: body submittable via flags or --file/--json
     return bc.body is not None
 
@@ -146,8 +144,9 @@ def check_source_mounts(src, spec_path, name, quiet=False):
             check(cond, f"{name}: {msg}")
 
     paths = src.get("paths", {})
+    mounts = MOUNTS
     ok = 0
-    for pth, item in MOUNTS.items():
+    for pth, item in mounts.items():
         entry = paths.get(pth) or {}
         ref = (entry.get("$ref") or "").replace("\\", "/")
         want = kernel_ref(spec_path, item)
@@ -194,7 +193,7 @@ def check_module(d, name, quiet=False):
 
     paths = d.get("paths", {})
 
-    # -- seven canonical operations --------------------------------------
+    # -- canonical operations (bus drops the setting routes) ---------------
     for method, path, opid in OPS:
         op = paths.get(path, {}).get(method)
         c(op is not None, f"{method.upper()} {path} exists")
@@ -205,7 +204,7 @@ def check_module(d, name, quiet=False):
 
     # -- no retired REST surfaces ----------------------------------------
     c(not any("/backup" in p for p in paths), "no /api/v1/backup/* paths")
-    c(not any(m in (paths.get("/api/v1/setting/") or {})
+    c(not any(m in (paths.get("/api/v1/config/setting/") or {})
               for m in ("patch", "put", "post", "delete")),
       "settings collection is GET-only")
     c(not any(op.get("operationId", "").startswith("opal_backup")
@@ -226,33 +225,35 @@ def check_module(d, name, quiet=False):
             if tail:
                 c(bc is not None and bc.command.tail == tail,
                   f"{m.upper()} {pth} derives '{tail}'")
-    skp = "/api/v1/setting/{key}"
+    skp = "/api/v1/config/setting/{key}"
     for m, verb in (("get", "show"), ("put", "set"), ("delete", "remove")):
         bc = bmap.get(f"{skp}|{m}")
         if bc is None:
             continue
-        c(bc.command.tail == f"setting {verb}",
-          f"setting {m} derives 'setting {verb}'")
+        c(bc.command.tail == f"config-setting {verb}",
+          f"setting {m} derives 'config-setting {verb}'")
         c(any(a.api_name == "key" and a.required for a in bc.arguments),
-          f"setting {verb} requires positional key")
+          f"config-setting {verb} requires positional key")
         if m == "put":
             c(bc.body is not None
               and any(o.api_name == "value" and o.required
                       for o in bc.body.flags),
-              "setting set requires --value VALUE (json-parsed body flag)")
+              "config-setting set requires --value VALUE (json-parsed body flag)")
     from cli import compat as _compat, runtime as _rt
-    c(_compat.UNIVERSAL_GROUP_ALIASES.get("config setting") == "setting",
-      "'config setting' is the preserved group alias")
-    c("--in" in _compat.INPUT_FLAG_ALIASES.get("--file", [])
-      and "--out" in _compat.INPUT_FLAG_ALIASES.get("--output", []),
-      "--in/--out input aliases preserved")
+    c(not _compat.UNIVERSAL_GROUP_ALIASES
+      and not _compat.SERVICE_TAIL_ALIASES
+      and not _compat.SERVICE_COMMAND_ALIASES
+      and not _compat.PLURAL_GROUP_ALIASES,
+      "no compat spelling aliases registered")
+    c(not _compat.INPUT_FLAG_ALIASES,
+      "no --in/--out input flag aliases")
     c(_rt._load_structured(b"a: 1") == {"a": 1},
-      "--file accepts YAML snapshots (baseline --in semantics)")
-    sk = paths.get("/api/v1/setting/{key}", {})
+      "--file accepts YAML snapshots")
+    sk = paths.get("/api/v1/config/setting/{key}", {})
     c(not any(t.split()[0] in LEGACY_VERBS
               or (t.split()[-1] in
                   {"restore", "export", "import", "download", "patch"}
-                  and t.split()[0] in ("backup", "setting"))
+                  and t.split()[0] in ("backup", "setting", "config-setting"))
               for t in tails),
       "no legacy backup/setting CLI verbs")
 
@@ -281,7 +282,7 @@ def check_module(d, name, quiet=False):
       "setting DELETE 204 returns ETag")
     c("ETag" in (sk.get("get", {}).get("responses", {}).get("200", {}).get("headers") or {}),
       "setting GET 200 returns ETag")
-    c("ETag" in ((paths.get("/api/v1/setting/", {}).get("get") or {})
+    c("ETag" in ((paths.get("/api/v1/config/setting/", {}).get("get") or {})
                  .get("responses", {}).get("200", {}).get("headers") or {}),
       "setting list 200 returns ETag")
 
@@ -315,7 +316,7 @@ def check_module(d, name, quiet=False):
       "validation issues carry code + path + message")
     sr = comps.get("SettingRead", {})
     c({"key", "value", "configured_value", "default", "has_override", "is_default",
-       "source", "restart_required", "pending_restart"} <= set(sr.get("required", [])),
+           "source", "restart_required", "pending_restart"} <= set(sr.get("required", [])),
       "SettingRead requires the full provenance contract")
     c(set(sr.get("properties", {}).get("source", {}).get("enum", [])) ==
       {"default", "persisted", "dotenv", "environment"},
@@ -350,14 +351,16 @@ def main():
         spec_paths[name] = path
         sources[name] = yaml.safe_load(open(path, encoding="utf-8"))
         mounts_ok, _ = check_source_mounts(sources[name], path, name)
-        check(mounts_ok == len(MOUNTS),
-              f"{name}: {mounts_ok}/{len(MOUNTS)} config mounts are canonical kernel $refs")
+        n_mounts = len(MOUNTS)
+        check(mounts_ok == n_mounts,
+              f"{name}: {mounts_ok}/{n_mounts} config mounts are canonical kernel $refs")
         docs[name] = spec_util.load(path)
         check_module(docs[name], name)
-        n_cli = sum(1 for m, p, _ in OPS
+        mod_ops = OPS
+        n_cli = sum(1 for m, p, _ in mod_ops
                     if cli_canonical(bound_map(docs[name], name), m, p))
-        check(n_cli == len(OPS),
-              f"{name}: {n_cli}/{len(OPS)} config operations derive canonical commands")
+        check(n_cli == len(mod_ops),
+              f"{name}: {n_cli}/{len(mod_ops)} config operations derive canonical commands")
 
     check_kernel_source()
 
@@ -368,15 +371,16 @@ def main():
             check(True, f"{name}: bundle check skipped (run npm run bundle first)")
             continue
         bd = yaml.safe_load(open(bpath, encoding="utf-8"))
-        n_ops = sum(1 for m, p, opid in OPS
+        mod_ops = OPS
+        n_ops = sum(1 for m, p, opid in mod_ops
                     if (bd.get("paths", {}).get(p, {}).get(m) or {})
                     .get("operationId") == opid)
-        check(n_ops == len(OPS),
-              f"{name} bundle: {n_ops}/{len(OPS)} canonical operations present")
-        n_cli = sum(1 for m, p, _ in OPS
+        check(n_ops == len(mod_ops),
+              f"{name} bundle: {n_ops}/{len(mod_ops)} canonical operations present")
+        n_cli = sum(1 for m, p, _ in mod_ops
                     if cli_canonical(bound_map(bd, name), m, p))
-        check(n_cli == len(OPS),
-              f"{name} bundle: {n_cli}/{len(OPS)} operations derive canonical commands")
+        check(n_cli == len(mod_ops),
+              f"{name} bundle: {n_cli}/{len(mod_ops)} operations derive canonical commands")
         check(bool(bd.get("security")), f"{name} bundle: security scheme present")
 
     # -- negative discovery proofs -------------------------------------------

@@ -53,12 +53,12 @@ def main():
     check('"ok": true' in r.output, "response JSON printed")
 
     reqs.clear()
-    r = runner.invoke(app, ["setting", "set", "ui.theme",
+    r = runner.invoke(app, ["config-setting", "set", "ui.theme",
                             "--value", "dark", "--if-match", "v1"])
-    check(r.exit_code == 0, "setting set exit 0", r.output[:300])
+    check(r.exit_code == 0, "config-setting set exit 0", r.output[:300])
     if r.exit_code == 0:
         check(reqs[0]["method"] == "PUT"
-              and reqs[0]["path"] == "/api/v1/setting/ui.theme",
+              and reqs[0]["path"] == "/api/v1/config/setting/ui.theme",
               "setting key positional in path")
         check(json.loads(reqs[0]["body"]) == {"value": "dark"},
               "--value serialized into JSON body",
@@ -71,9 +71,9 @@ def main():
               str(ctx_hdrs))
 
     reqs.clear()
-    r = runner.invoke(app, ["setting", "list"])
+    r = runner.invoke(app, ["config-setting", "list"])
     check(r.exit_code == 0 and reqs[0]["method"] == "GET",
-          "setting list GET", str(r.exit_code))
+          "config-setting list GET", str(r.exit_code))
 
     # query option binding + numeric coercion
     ev_reqs = []
@@ -140,12 +140,11 @@ def main():
 
     # boolean dual flags
     reqs.clear()
-    r = runner.invoke(app, ["persona", "add", "--persona-id", "p1",
-                            "--name", "p1", "--if-match", "x",
-                            "--no-enabled"])
+    r = runner.invoke(app, ["profile", "add", "--name", "p1",
+                            "--if-match", "x", "--no-is-active"])
     check(r.exit_code == 0
-          and json.loads(reqs[0]["body"]).get("enabled") is False,
-          "--no-enabled serializes false", r.output[:300])
+          and json.loads(reqs[0]["body"]).get("is_active") is False,
+          "--no-is-active serializes false", r.output[:300])
 
     # error mapping: HTTP status class -> exit code, body on stderr
     bad_reqs = []
@@ -168,7 +167,7 @@ def main():
 
     # help lists derived commands (zero per-op wiring)
     r = runner.invoke(app, ["--help"])
-    check("model" in r.output and "persona" in r.output,
+    check("model" in r.output and "profile" in r.output,
           "--help lists derived groups")
     r = runner.invoke(app, ["model", "--help"])
     check("load" in r.output and "unload" in r.output,

@@ -107,7 +107,7 @@ def _make_handler(bc, ctx, group_default=False):
             "body_file", inspect.Parameter.KEYWORD_ONLY,
             annotation=Annotated[str if freq else Optional[str],
                                  typer.Option(
-                                     "--file", "--in",
+                                     "--file",
                                      help="Request body file "
                                           "('-' for stdin).")])
         if not freq:
@@ -116,7 +116,7 @@ def _make_handler(bc, ctx, group_default=False):
     params.append(inspect.Parameter(
         "output", inspect.Parameter.KEYWORD_ONLY,
         annotation=Annotated[Optional[str], typer.Option(
-            "--output", "-o", "--out",
+            "--output", "-o",
             help="Write response body to a file.")],
         default=None))
 

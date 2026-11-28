@@ -31,11 +31,11 @@ def param_names(op):
 def main():
     spec = spec_util.load(SPEC)
 
-    check(spec["info"]["version"] == "0.5.0", "info.version is 0.5.0")
+    check(spec["info"]["version"] == "0.6.0", "info.version is 0.6.0")
 
-    sk = spec["paths"]["/api/v1/setting/{key}"]
+    sk = spec["paths"]["/api/v1/config/setting/{key}"]
     check(set(sk) & {"get", "put", "delete"} == {"get", "put", "delete"},
-          "GET/PUT/DELETE /api/v1/setting/{key} all present")
+          "GET/PUT/DELETE /api/v1/config/setting/{key} all present")
     check("200" in sk["get"]["responses"] and "404" in sk["get"]["responses"],
           "settings/{key} GET returns 200 + 404 unknown key")
     for mth in ("put", "delete"):
@@ -60,9 +60,9 @@ def main():
           "config/load declares 412 + 428")
 
     # collection ops preserved
-    coll = spec["paths"]["/api/v1/setting/"]
+    coll = spec["paths"]["/api/v1/config/setting/"]
     check("get" in coll and "patch" not in coll, "settings collection is GET-only under the new standard")
-    check("If-Match" in param_names(spec["paths"]["/api/v1/setting/{key}"]["put"]),
+    check("If-Match" in param_names(spec["paths"]["/api/v1/config/setting/{key}"]["put"]),
           "setting PUT keeps required If-Match")
 
     sys.exit(1 if failures else 0)

@@ -6,7 +6,7 @@ rules:
   opal-think-config-ifmatch:
     description: OPAL Think configuration mutations must require a strong If-Match precondition.
     severity: error
-    given: $.paths[?(@property.match(/api\/v1\/settings(\/\{key\}|\/)?$/))][?(@property.match(/^(post|put|patch|delete)$/))]
+    given: $.paths[?(@property.match(/api\/v1\/config\/setting(\/\{key\}|\/)?$/))][?(@property.match(/^(post|put|patch|delete)$/))]
     then:
       function: schema
       functionOptions:
@@ -27,58 +27,6 @@ rules:
                     const: If-Match
                   required:
                     const: true
-
-  opal-think-health-probe:
-    description: OPAL Think liveness/readiness probes must return status+ready bodies on 200 and 503.
-    severity: error
-    given: $.paths[?(@property.match(/\/health\/(live|ready)$/))].get.responses
-    then:
-      function: schema
-      functionOptions:
-        schema:
-          type: object
-          required:
-            - '200'
-            - '503'
-          properties:
-            '200':
-              type: object
-              properties:
-                content:
-                  type: object
-                  properties:
-                    application/json:
-                      type: object
-                      properties:
-                        schema:
-                          type: object
-                          properties:
-                            required:
-                              type: array
-                              allOf:
-                                - contains:
-                                    const: status
-                                - contains:
-                                    const: ready
-            '503':
-              type: object
-              properties:
-                content:
-                  type: object
-                  properties:
-                    application/json:
-                      type: object
-                      properties:
-                        schema:
-                          type: object
-                          properties:
-                            required:
-                              type: array
-                              allOf:
-                                - contains:
-                                    const: status
-                                - contains:
-                                    const: ready
 
   opal-think-ifmatch-strong-schema:
     description: OPAL Think If-Match parameters must constrain to one exact strong quoted ETag (pattern required).

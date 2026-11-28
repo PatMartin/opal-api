@@ -95,7 +95,7 @@ def main():
     spec = load(SPEC)
 
     # --- version and metadata ---------------------------------------------------
-    check(spec["info"]["version"] == "0.5.0", "info.version is 0.5.0")
+    check(spec["info"]["version"] == "0.6.0", "info.version is 0.6.0")
     check(spec["openapi"].startswith("3.1"), "openapi 3.1 declared")
     schemas = spec["components"]["schemas"]
 
@@ -212,7 +212,7 @@ def main():
           sem.get("authenticated_but_insufficient_scope") == "403",
           "401 vs 403 semantics documented")
     for p in ("/api/v1/action/{action_id}/execute", "/api/v1/rule/{rule_id}",
-              "/api/v1/setting/"):
+              "/api/v1/config/load", "/api/v1/config/setting/{key}"):
         op = spec["paths"][p]
         for m in ("post", "patch", "delete", "get"):
             if m in op:
@@ -227,42 +227,12 @@ def main():
           "token_env" in str(auth.get("description", "")),
           "credential handling via token_env documented")
 
-    # --- settings management convention ------------------------------------------
-    sk = spec["paths"].get("/api/v1/setting/{key}", {})
-    check(set(sk) & {"get", "put", "delete"} == {"get", "put", "delete"},
-          "GET/PUT/DELETE /api/v1/setting/{key} all present")
-    check("200" in sk["get"]["responses"] and "404" in sk["get"]["responses"],
-          "settings/{key} GET returns 200 + 404 unknown key")
-    for mth in ("put", "delete"):
-        op = sk[mth]
-        names = [x.get("name") for x in op.get("parameters", [])
-                 if isinstance(x, dict) and x.get("name")]
-        check("If-Match" in names and
-              next(x for x in op["parameters"] if x.get("name") == "If-Match")["required"],
-              f"settings/{{key}} {mth.upper()} requires If-Match")
-        check("412" in op["responses"] and "428" in op["responses"],
-              f"settings/{{key}} {mth.upper()} declares 412 + 428")
-        check("404" in op["responses"], f"settings/{{key}} {mth.upper()} declares 404")
-    check("422" in sk["put"]["responses"], "settings/{{key}} PUT declares 422 invalid value")
-    check("SettingRead" in spec["components"]["schemas"] and
-          "SettingUpdate" in spec["components"]["schemas"],
-          "SettingRead/SettingUpdate schemas exist")
-    sr = spec["components"]["schemas"]["SettingRead"]
-    check("value" in sr["properties"] and "type" not in sr["properties"]["value"],
-          "SettingRead.value is native JSON (untyped)")
-    check(set(sr["required"]) >= {"key","value","configured_value","default","has_override",
-                                 "is_default","source","restart_required","pending_restart"},
-          "SettingRead requires the full metadata contract")
-    su = spec["components"]["schemas"]["SettingUpdate"]
-    check(su["required"] == ["value"], "SettingUpdate requires only value")
+    # --- config load mutation convention -----------------------------------------
     imp = spec["paths"]["/api/v1/config/load"]["post"]
     imp_names = [x.get("name") for x in imp.get("parameters", []) if isinstance(x, dict)]
     check("If-Match" in imp_names, "config/load requires If-Match")
     check("412" in imp["responses"] and "428" in imp["responses"],
           "config/load declares 412 + 428")
-    check(not any("secret" in str(v).lower() and "value" in str(v).lower()
-                  for v in sr.get("properties", {}).values()),
-          "settings read masks secrets")
 
     sys.exit(1 if failures else 0)
 

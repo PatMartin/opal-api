@@ -22,11 +22,16 @@ BASELINE = os.path.join(
     "baseline", "baseline.json")
 
 # Canonical diffs already surfaced at step 4 and held for compat
-# decisions: health (service health approved), config setting parent,
-# yolo plural groups.
+# decisions. With the compat alias layer removed, every renamed
+# command is breaking against the baseline.
 KNOWN_BREAKING = {
-    "health show",
-    "setting list", "setting show", "setting set", "setting remove",
+    "config-setting list", "config-setting show", "config-setting set",
+    "config-setting remove",
+    "generate speech", "generate stream-speech",
+    "generate-stream speech-incremental", "task add",
+    "engine list", "engine show", "engine discover",
+    "engine capabilities", "model list", "model show",
+    "model load", "model unload",
 }
 
 failures = 0

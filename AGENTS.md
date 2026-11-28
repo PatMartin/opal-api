@@ -23,6 +23,7 @@
 ## CLI derivation (post-migration)
 - `x-opal-cli` metadata has been removed; `cli/derive.py` + `cli/bind.py`
   derive commands and bindings from the contract, `cli/runtime.py`
-  executes them, and `cli/compat.py` holds preserved spelling aliases.
-- Compatibility aliases are parse-level conveniences in reusable CLI
-  code — never contract metadata.
+  executes them, and `cli/compat.py` is the (currently empty) compat
+  layer — all spelling aliases were removed.
+- Any future compatibility aliases are parse-level conveniences in
+  reusable CLI code — never contract metadata.

@@ -76,8 +76,8 @@ These five maps are universal — identical for every service and kernel op.
 
 ## 5. Deliberate non-goals
 
-- No `parent` derivation (`config setting`, `data event`, `service
-  health` are preservation decisions, not derivable structure).
+- No `parent` derivation (nested spellings such as `config
+  setting` are not derivable structure).
 - No singularization of path names (paths are already singular; the
   yolo `engines`/`models` *bindings* are flagged as inconsistent).
 - HTTP method never names the command; it only breaks the last-resort
@@ -115,5 +115,4 @@ These five maps are universal — identical for every service and kernel op.
   never silently dropped. Corpus: zero collisions.
 - Positional-vs-flag style is the universal rule (path params are
   positionals). Baseline conventions that bound path params as options
-  (e.g. `--name` -> `path:key`) are a documented divergence for
-  step 7/8 compat aliasing.
+  (e.g. `--name` -> `path:key`) were not preserved.

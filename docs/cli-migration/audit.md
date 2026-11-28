@@ -15,7 +15,7 @@
 Derived pipeline: `cli/openapi.py` (resolver) -> `cli/derive.py`
 (command tree) -> `cli/bind.py` (args/options/body) ->
 `cli/runtime.py` (Typer registration + REST dispatch) ->
-`cli/compat.py` (preserved spelling aliases).
+`cli/compat.py` (compat layer; alias tables currently empty — all preserved spellings removed).
 
 ## How a new operation becomes a CLI command
 
@@ -45,10 +45,12 @@ is unbound, or if `x-opal-cli*` reappears. Wired into
 
 ## Preserved spellings (compat aliases)
 
-`service health`, `info health` (transitional), `config setting ...`,
-plural group aliases (`engines`, `models`), `say generate`/`stream`/
-`stream-incremental`, `think task create`/`ask`/`chat`, `--in`/`--out`
-flag aliases, `--{prop}-file` complex-prop inputs.
+None. All compat aliases were removed: group aliases
+(`setting`/`settings`/`config setting`), plural groups (`engines`,
+`models`, `config-settings`), service tail aliases (`say generate`,
+`say stream`, `say stream-incremental`, `think ask`, `think chat`),
+command aliases (`think task create`), and `--in`/`--out` flag
+aliases. The `cli/compat.py` machinery remains as a no-op layer.
 
 ## Known limitations
 
