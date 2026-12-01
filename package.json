@@ -1,6 +1,6 @@
 {
   "name": "opal-api",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "OPAL suite OpenAPI contracts (bus, listen, look, say, think, engines) and their validation tooling.",
   "scripts": {

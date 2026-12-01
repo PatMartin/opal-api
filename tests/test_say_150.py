@@ -31,7 +31,7 @@ def param_names(op):
 def main():
     spec = spec_util.load(SPEC)
 
-    check(spec["info"]["version"] == "0.6.0", "info.version is 0.6.0")
+    check(spec["info"]["version"] == "0.7.0", "info.version is 0.7.0")
 
     op = spec["paths"]["/api/v1/config/load"]["post"]
     names = param_names(op)

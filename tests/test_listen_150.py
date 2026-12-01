@@ -31,7 +31,7 @@ def param_names(op):
 def main():
     spec = spec_util.load(SPEC)
 
-    check(spec["info"]["version"] == "0.6.0", "info.version is 0.6.0")
+    check(spec["info"]["version"] == "0.7.0", "info.version is 0.7.0")
 
     sk = spec["paths"]["/api/v1/config/setting/{key}"]
     check(set(sk) & {"get", "put", "delete"} == {"get", "put", "delete"},

@@ -136,8 +136,8 @@ def main():
           "kernel Path Items carry no x-opal-cli (derivation is the source)")
     check("info" not in kp and "info_ping" not in kp,
           "kernel: retired info/info_ping Path Items removed")
-    check(kd["info"]["version"] == "0.6.0",
-          "kernel: version is 0.6.0")
+    check(kd["info"]["version"] == "0.7.0",
+          "kernel: version is 0.7.0")
 
     # -- compat aliases whose target is gone ------------------------------------
     from cli import compat as _compat

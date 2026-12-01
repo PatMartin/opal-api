@@ -4,7 +4,7 @@
 
 This cookbook is a practical field guide to the unified `opal` [Typer](https://typer.tiangolo.com/) command-line interface implied by the OpenAPI 3.1 contracts in [`openapi/`](../openapi/), the standalone YOLO inference adapter in [`openapi/engines/opal_look_yolo.yaml`](../openapi/engines/opal_look_yolo.yaml), and the shared contract kernel in [`openapi/shared/opal_kernel.yaml`](../openapi/shared/opal_kernel.yaml).
 
-> **Contract-first note:** This repository defines and validates the HTTP and event contracts (`v0.6.0`); it does not ship a running daemon or an `opal` binary. Every command in this book maps directly to a public REST operation in those specifications, with a thin layer of documented client-side ergonomics (`-` and `@file` body input, `--file`/`--output` for import/export). Every fenced code block renders with a one-click copy button in GitHub, VS Code, and Markdown viewers.
+> **Contract-first note:** This repository defines and validates the HTTP and event contracts (`v0.7.0`); it does not ship a running daemon or an `opal` binary. Every command in this book maps directly to a public REST operation in those specifications, with a thin layer of documented client-side ergonomics (`-` and `@file` body input, `--file`/`--output` for import/export). Every fenced code block renders with a one-click copy button in GitHub, VS Code, and Markdown viewers.
 
 ---
 

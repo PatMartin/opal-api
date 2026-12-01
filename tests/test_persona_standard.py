@@ -155,8 +155,8 @@ def main():
           "kernel: no persona Path Items")
     check("x-opal-persona" in kd,
           "kernel: x-opal-persona documents the string convention")
-    check(kd["info"]["version"] == "0.6.0",
-          "kernel: version is 0.6.0")
+    check(kd["info"]["version"] == "0.7.0",
+          "kernel: version is 0.7.0")
 
     # -- persona-accepting surfaces ----------------------------------------------
     say = docs["opal_say"]["components"]["schemas"]["GenerateRequestBase"]
